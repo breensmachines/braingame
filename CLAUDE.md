@@ -4,10 +4,13 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
 
 ## Where things stand (Dec 2026)
 
-- `index.html` is the **Edlow 7T game** ("Paint the gyri"), the harder tier aimed at senior residents, fellows and attendings. It is a self-contained WebGL2 page with no build step.
+- `index.html` holds **both tiers** behind one select screen ("Choose your brain"), one difficulty meter and shared controls. It is a self-contained WebGL2 page with no build step.
+  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci).
+  - **7T brain** (`S.brain==='edlow'`, "Paint the gyri"): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
+  - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
 - **Next planned work**
-  1. Bring in the easier entry tier: the **quiz mode and dataset from the brain playground** (`breensmachines/brain`, public). Matt likes the playground quiz as the on-ramp. Both tiers should sit in one game: one select screen ("choose your brain"), one difficulty meter, shared controls.
+  1. ~~Bring in the easier entry tier~~ (done Dec 2026, branch `starter-tier`). "Starter brain" and "7T brain" are placeholder names for Matt to replace.
   2. **Fix border leeway as a constant.** The Tight/Normal/Loose choice gives too little leniency; Matt can't get above about 95% even on Loose with an attempt he's happy with. Measure it rather than guess: score the key against itself with borders shifted by known amounts, and look at where real attempts lose points (stray islands in the key, unlabelled areas, regions merged or split differently). Then pick one leeway and possibly rescale the score so a good-faith attempt lands around 95-100%. Remove the selector afterwards.
   3. The answer key has **no vertices yet for fusiform (20), lateral occipital (24), isthmus (23, merged into cingulate) or circular sulcus (29)**. Matt will relabel and send a new key. Drop it in as `data/key.js` (`window.__KEY=` + the JSON his editor exports) and rerun `tools/build_spread.py`.
 
@@ -19,9 +22,20 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
 - His **gyral segmentation editor and MPR explorer are private** (separate artifacts, not on GitHub). Never copy editor or explorer code or volumes in here. The game gets only the white surfaces and the exported answer key.
 - He wants non-cortical areas (callosum, deep nuclei, medial cut) excluded from scoring so players aren't unfairly penalised.
 - Erase removes seeds; free painting was judged too much freedom.
-- Difficulty: any Gyri game must rate harder than any Lobes game (lobes 0.05-0.40, gyri 0.50-1.0).
+- Difficulty: any Gyri game must rate harder than any Lobes game (lobes 0.05-0.40, gyri 0.50-1.0). The starter quiz spans 0.04-0.42 (`QDIFF` by level, +0.07 for Find it), placeholders for Matt to tune.
 
-## The current game (index.html)
+## The starter brain quiz (index.html, `setupPG` .. `selectBrain`)
+
+Ported from the playground's quiz onto this page's renderer; keep it faithful to the playground unless Matt asks otherwise.
+- Each question picks a hemisphere, a kind (lobe / gyrus / sulcus, mixed by `TIERS[t].mix`) and a teaching view (`QVIEW`, `QLVIEW`, `SDEF[k][3]`); insula and Heschl's questions open the Sylvian spread.
+- Levels (`TIERS`): what is asked, how finely gyri are split (`gyriItems`: coarse / binned / half / split), number of choices, same-lobe decoys at 4-5.
+- Name it: the region lights in a new random hue on the asked hemisphere (both for the interhemispheric fissure), the rest goes grey; keys 1-8 answer, Enter for next.
+- Find it: click the region; sulcus questions light the sulcus under the pointer in the complementary hue (`sulAt` searches 8 rings of neighbours).
+- Sulci (`sulcInit`) are computed in the page on first Start with the playground's algorithm, run in its RAS frame so results match: deep vertices look out along their smoothed normals for the opposite bank, and the gyral pair names the sulcus.
+- Score, streak and best streak (per level and game, localStorage `braingame-pg-best-<level>-<game>`). It runs until New game, like the playground.
+- Lobes here are the playground's six (frontal, parietal, temporal, occipital, limbic, insula), not the 7T game's four.
+
+## The 7T game (index.html)
 
 **Modes**
 - Seed the gyri: pick a region, click a gyral crown, and it floods to the sulcal fundi.
@@ -64,6 +78,7 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
 | `data/key.js` | answer key: `gyri`, `lobes`, `merge`, per-vertex deflated Int8 labels `lh`/`rh` (-1 unlabelled; 31 callosum; 32 deep grey/ventricle walls) | Matt's editor, "Download answer key" |
 | `data/spread.js` | Sylvian spread, deflated Int16 per vertex xyz /100 mm in page world (x left, y up, z forward) | `tools/build_spread.py` |
 | `data/ao.js` | ambient occlusion, deflated Uint8 per vertex | `tools/build_ao.py` |
+| `data/pg/lh.js`, `rh.js` | starter brain: `nv nf lo hi dmax` plus deflated `v` (Uint16 xyz quantised between lo and hi, page world), `f` faces, `d` depth (mm = d/255*dmax), `g` gyral label (key scheme, isthmus merged into cingulate, 30 medial wall), `D` spread (Int16 /100 mm), `ao` | `tools/build_pg.py` |
 
 ## Build scripts (tools/)
 
@@ -74,11 +89,12 @@ Python 3 with numpy and scipy.
   - 250 mesh-smoothing passes with the insula fixed.
   
   The playground field is elastic: the frontal operculum lifts 12-33 mm, the temporal operculum drops 15-40 mm, the vertex and medial surface give 2-5 mm, and the occipital lobe and insula barely move.
-- `python3 tools/build_ao.py` bakes AO (160 directions, depth-map visibility, normal offset 1.2 mm). It uses the unspread surface.
+- `python3 tools/build_ao.py` bakes AO (160 directions, depth-map visibility, normal offset 1.2 mm; `common.bake_ao`). It uses the unspread surface.
+- `python3 tools/build_pg.py /path/to/brain` exports the starter brain from the playground (surface, depth, cleaned gyral labels, spread field, AO). No MRI volumes are copied.
 - `tools/edlow_acpc.json`: AC point and AC-PC rotation for native -> aligned mm (`common.native_to_aligned`).
 - `tools/playground.py` reads the playground's surfaces, labels and spread field from a checkout of `breensmachines/brain`. Its gyral label scheme matches the answer key's indices.
 
-Both build scripts reproduce the committed data files exactly.
+All three build scripts reproduce the committed data files exactly.
 
 ## Known rough edges
 

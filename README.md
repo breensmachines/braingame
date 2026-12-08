@@ -1,6 +1,11 @@
 # braingame
 
-A browser game for learning gyral and lobar anatomy on a 3D white-matter surface. Seed gyri and watch them flood to the sulcal fundi, or name highlighted regions. Choose lobes or gyri, a single lobe, either or both hemispheres, practice or test mode, how much leeway to allow at borders, and how many hints to show. There is also a Sylvian spread slider that opens the fissure to show the insula.
+A browser game for learning lobar, gyral and sulcal anatomy on a 3D brain. Choose your brain:
+
+- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert.
+- **7T brain** (harder tier): a Klingler-style white-matter surface. Seed gyri and watch them flood to the sulcal fundi, or name highlighted regions. Choose lobes or gyri, a single lobe, either or both hemispheres, practice or test mode, how much leeway to allow at borders, and how many hints to show.
+
+Both share the views, the hemisphere filter and a Sylvian spread slider that opens the fissure to show the insula. The other brain loads only when you choose it.
 
 Open `index.html` from any static web server (GitHub Pages works). No build step.
 
@@ -10,6 +15,8 @@ Surfaces are derived from Edlow BL et al., *7 Tesla MRI of the ex vivo human bra
 
 Gyral answer key: Matt B.
 
+Starter brain: pial surface, gyral labels, Sylvian spread and quiz from the [brain playground](https://github.com/breensmachines/brain).
+
 ## Files
 
 - `index.html`: the game (self-contained WebGL2)
@@ -17,3 +24,4 @@ Gyral answer key: Matt B.
 - `data/key.js`: gyral answer key
 - `data/spread.js`: Sylvian spread displacement field
 - `data/ao.js`: baked ambient occlusion
+- `data/pg/lh.js`, `data/pg/rh.js`: the starter brain (surface, depth, gyral labels, spread, ambient occlusion), built by `tools/build_pg.py`

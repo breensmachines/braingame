@@ -44,3 +44,30 @@ def mesh_average(F, nv):
 def pack(arr):
     """zlib + base64, the format the page inflates."""
     return base64.b64encode(zlib.compress(arr.tobytes(), 9)).decode()
+
+
+def bake_ao(P, F, n_dirs=160, res=0.45, offset=1.2, seed=1):
+    """Ambient occlusion per vertex, 0..1 (P in mm). For each of n_dirs random directions, splat the surface into a
+    depth map; a vertex counts as lit if, nudged `offset` mm along its normal, it is not behind the depth map.
+    Cosine-weighted, then smoothed a little along the mesh."""
+    rng = np.random.default_rng(seed)
+    dirs = rng.normal(size=(n_dirs, 3)); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    nv = len(P)
+    fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P)
+    for k in range(3): np.add.at(N, F[:, k], fn)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    if ((P - P.mean(0)) * N).sum() < 0: N = -N
+    S = np.concatenate([P, P[F].mean(1)])
+    vis = np.zeros(nv); wsum = np.zeros(nv)
+    for d in dirs:
+        a = np.cross(d, [0, 0, 1.0] if abs(d[2]) < .9 else [1.0, 0, 0]); a /= np.linalg.norm(a); b = np.cross(d, a)
+        u = np.floor(S @ a / res).astype(np.int64); v = np.floor(S @ b / res).astype(np.int64); z = S @ d
+        u0, v0 = u.min(), v.min(); u -= u0; v -= v0; H, W = u.max() + 1, v.max() + 1
+        zb = np.full(H * W, -np.inf); np.maximum.at(zb, u * W + v, z); img = np.where(np.isfinite(zb), zb, -1e9).reshape(H, W)
+        Q = P + N * offset
+        uq = np.clip(np.floor(Q @ a / res).astype(np.int64) - u0, 0, H - 1); vq = np.clip(np.floor(Q @ b / res).astype(np.int64) - v0, 0, W - 1)
+        c = N @ d; m = c > 0; seen = Q @ d >= img[uq, vq] - 0.3
+        vis += np.where(m, seen * c, 0); wsum += np.where(m, c, 0)
+    ao = vis / np.maximum(wsum, 1e-6); Avg = mesh_average(F, nv)
+    for _ in range(4): ao = Avg @ ao
+    return ao

@@ -66,15 +66,21 @@ h2:first-child{margin-top:0}
 .choices .right{background:var(--ok);color:#fff;border-color:var(--ok)}.choices .wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
 table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 2px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%}
+.brains{display:grid;grid-template-columns:1fr 1fr;gap:6px}.brains button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px}
+.brains b{font-size:15px}.brains span{font-size:12px;line-height:1.35;color:var(--mut)}.brains em{font-style:normal;font-size:11px;color:var(--mut)}.brains button[aria-pressed=true] span,.brains button[aria-pressed=true] em{color:inherit;opacity:.8}
+.prompt{font-size:18px;font-weight:600;line-height:1.3;margin:4px 0 10px}
+.choices .k{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:4px;border:1px solid currentColor;font-size:11px;opacity:.6;vertical-align:1px}
+.choices.many{grid-template-columns:1fr}.choices button:disabled{opacity:1}.choices button:disabled:not(.right):not(.wrong){opacity:.5}
+.fb{min-height:1.5em;font-weight:600;margin:10px 0}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
 .foot{padding:4px max(3vw,14px) 18px;color:var(--mut);font-size:12px}
 .foot a{color:inherit}
 @media(max-width:760px){.stage .tools{top:auto;bottom:40px}.wrap{grid-template-columns:1fr;height:auto}.stage{height:68vh;order:-1}.side{max-height:none}}
 </style>
-<header class="top"><h1>Paint the gyri</h1><p>Map the cortex on a Klingler-style white-matter brain.</p></header>
+<header class="top"><h1>Paint the gyri</h1><p>Learn the lobes, gyri and sulci on a 3D brain.</p></header>
 <main class="wrap">
   <aside class="side" id="side"></aside>
   <section class="stage" id="stage">
-    <canvas id="cv" aria-label="3D white-matter surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas>
+    <canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas>
     <div class="views" id="views"><button data-v="lat">Lateral</button><button data-v="med">Medial</button><button data-v="sup">Top</button><button data-v="inf">Bottom</button><button data-v="ant">Front</button><button data-v="post">Back</button></div>
     <div class="tools" id="tools"><div class="seg" id="disp"><button data-v="lh">Left</button><button data-v="rh">Right</button><button data-v="both">Both</button></div>
       <label class="spread">Sylvian spread <input type="range" id="spread" min="0" max="100" value="0"></label></div>
@@ -82,13 +88,10 @@ input[type=range]{width:100%}
     <div class="msg" id="msg"></div>
   </section>
 </main>
-<footer class="foot">Data: Edlow BL et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. Sci Data 2019 (<a href="https://doi.org/10.1038/s41597-019-0254-8">doi.org/10.1038/s41597-019-0254-8</a>; data <a href="https://doi.org/10.5061/dryad.119f80q">doi.org/10.5061/dryad.119f80q</a>), Athinoula A. Martinos Center, Massachusetts General Hospital. Gyral answer key: Matt B.</footer>
-<script src="data/key.js"></script>
-<script src="data/spread.js"></script>
-<script src="data/ao.js"></script>
+<footer class="foot">Data: Edlow BL et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. Sci Data 2019 (<a href="https://doi.org/10.1038/s41597-019-0254-8">doi.org/10.1038/s41597-019-0254-8</a>; data <a href="https://doi.org/10.5061/dryad.119f80q">doi.org/10.5061/dryad.119f80q</a>), Athinoula A. Martinos Center, Massachusetts General Hospital. Gyral answer key: Matt B. Starter brain: pial surface, gyral labels and quiz from the <a href="https://github.com/breensmachines/brain">brain playground</a>.</footer>
 <script>
 {
-const $=id=>document.getElementById(id),KEY=window.__KEY,G=KEY.gyri,LOBE=KEY.lobes;
+const $=id=>document.getElementById(id);let KEY=null,LOBE=null;
 const AC=[372.15,340.85,308.38],M=[0.985203,-0.129443,-0.112336,0.120128,0.989019,-0.086086,0.122246,0.071317,0.989934];
 const HUE={Frontal:205,Parietal:42,Temporal:135,Occipital:275,Limbic:330,Insula:12};
 const hsl=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]};
@@ -104,34 +107,48 @@ function targets(level){let T;
   return T.map(([n,ls],i)=>{const lb=LOBE[ls[0]],same=T.filter(t=>LOBE[t[1][0]]===lb),k=same.findIndex(t=>t[0]===n),m=same.length;
     return{name:n,ls,lobe:lb,col:hsl(((HUE[lb]??0)+(k-(m-1)/2)*16+360)%360,.58,.44+.26*(k/Math.max(1,m-1)))}})}
 // ---- state
-const S={focus:'all',tol:6,disp:'both',mode:'seed',run:'practice',level:'gyri',hemi:'lh',hints:{lobe:true,depth:true,outline:false},tool:'seed',sel:0,stage:'setup',H:{},key:{}};
+const S={brain:'pg',focus:'all',tol:6,disp:'both',mode:'seed',run:'practice',level:'gyri',hemi:'lh',hints:{lobe:true,depth:true,outline:false},tool:'seed',sel:0,stage:'setup',H:{},key:{}};
+// ---- the brains: the starter (pial surface, quiz) is the entry tier; the Edlow 7T white-matter surface is the harder one
+const BR={pg:{name:'Starter brain',sub:'Pial surface. Name or find lobes, gyri and sulci, five levels.',mb:11,H:{}},
+  edlow:{name:'7T brain',sub:'Ex vivo white-matter surface. Seed or name the gyri.',mb:28.5,H:{},key:{}}};
 // ---- load surfaces and the answer key
 async function inflate(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
   return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())}
 const b64buf=t=>{const bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);return u.buffer};
-let got=0;const TOTAL=25.4e6;
-async function fetchText(url){const r=await fetch(url),rd=r.body.getReader(),parts=[];for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
-  $('lt').textContent=(got/1e6).toFixed(1)+' of 25 MB';$('lb').style.width=Math.min(100,100*got/TOTAL)+'%'}return new TextDecoder().decode(await new Blob(parts).arrayBuffer())}
+let got=0,TOTAL=25.4e6;
+async function fetchText(url){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const rd=r.body.getReader(),parts=[];for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+  $('lt').textContent=(got/1e6).toFixed(1)+' of '+Math.round(TOTAL/1e6)+' MB';$('lb').style.width=Math.min(100,100*got/TOTAL)+'%'}return new TextDecoder().decode(await new Blob(parts).arrayBuffer())}
+const addScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('could not fetch '+src));document.head.appendChild(s)});
 const field=(t,k)=>{const i=t.indexOf(k+':"')+k.length+2;return t.slice(i,t.indexOf('"',i))};
-async function loadSide(s){const t=await fetchText(`data/surf/${s}.js`),nv=+/nv:(\d+)/.exec(t)[1];
+async function loadEdlow(){const B=BR.edlow;for(const f of['key','spread','ao'])await addScript(`data/${f}.js`);KEY=window.__KEY;LOBE=KEY.lobes;
+  for(const s of['lh','rh']){B.key[s]=new Int8Array((await inflate(KEY[s])).buffer);await loadSide(s,B.H)}}
+async function loadSide(s,HH){const t=await fetchText(`data/surf/${s}.js`),nv=+/nv:(\d+)/.exec(t)[1];
   const nat=new Float32Array(b64buf(field(t,'v'))),F=new Uint32Array(b64buf(field(t,'f'))),dep=new Float32Array(new Uint8Array(b64buf(field(t,'d')))).map(x=>x/10);
   const P=new Float32Array(nv*3);for(let i=0;i<nv;i++){const d=[nat[3*i]-AC[0],nat[3*i+1]-AC[1],nat[3*i+2]-AC[2]],a=[0,1,2].map(k=>0.2*(d[0]*M[k]+d[1]*M[3+k]+d[2]*M[6+k]));
     P[3*i]=a[2];P[3*i+1]=-a[0];P[3*i+2]=-a[1]}   // world: x = left, y = up, z = forward (mm from the AC)
+  let D=null;if(window.__SPREAD&&__SPREAD[s]){const q=new Int16Array((await inflate(__SPREAD[s])).buffer);D=new Float32Array(q.length);for(let i=0;i<q.length;i++)D[i]=q[i]/100}
+  const ao=window.__AO&&__AO[s]?await inflate(__AO[s]):new Uint8Array(nv).fill(200);
+  HH[s]=mesh(s,P,F,dep,ao,D)}
+// the starter brain: one file per hemisphere (tools/build_pg.py)
+async function loadPG(){const B=BR.pg;for(const s of['lh','rh']){const t=await fetchText(`data/pg/${s}.js`),o=JSON.parse(t.slice(t.indexOf('{',t.indexOf(').')),t.lastIndexOf('}')+1)),nv=o.nv;
+  const q=new Uint16Array((await inflate(o.v)).buffer),F=new Uint32Array((await inflate(o.f)).buffer),d8=await inflate(o.d),gy=await inflate(o.g),ao=await inflate(o.ao),Di=new Int16Array((await inflate(o.D)).buffer);
+  const P=new Float32Array(nv*3);for(let i=0;i<nv*3;i++){const k=i%3;P[i]=o.lo[k]+q[i]/65535*(o.hi[k]-o.lo[k])}
+  const dep=new Float32Array(nv);for(let i=0;i<nv;i++)dep[i]=d8[i]/255*o.dmax;const D=new Float32Array(Di.length);for(let i=0;i<D.length;i++)D[i]=Di[i]/100;
+  B.H[s]=Object.assign(mesh(s,P,F,dep,ao,D),{gy})}}
+function mesh(s,P,F,dep,ao,D){const nv=P.length/3;
   const deg=new Uint32Array(nv+1);for(let i=0;i<F.length;i++)deg[F[i]+1]+=2;for(let i=0;i<nv;i++)deg[i+1]+=deg[i];
   const nb=new Uint32Array(deg[nv]),fill=deg.slice(0,nv);for(let t3=0;t3<F.length;t3+=3){const a=F[t3],b=F[t3+1],c=F[t3+2];nb[fill[a]++]=b;nb[fill[a]++]=c;nb[fill[b]++]=c;nb[fill[b]++]=a;nb[fill[c]++]=a;nb[fill[c]++]=b}
   const len=new Float32Array(nb.length);for(let u=0;u<nv;u++)for(let j=deg[u];j<deg[u+1];j++){const w=nb[j];len[j]=Math.hypot(P[3*u]-P[3*w],P[3*u+1]-P[3*w+1],P[3*u+2]-P[3*w+2])}
   const Nr=normals(P,F,1);
   let cx=0,cy=0,cz=0;for(let i=0;i<nv;i++){cx+=P[3*i];cy+=P[3*i+1];cz+=P[3*i+2]}cx/=nv;cy/=nv;cz/=nv;let sg=0;for(let i=0;i<nv;i++)sg+=(P[3*i]-cx)*Nr[3*i]+(P[3*i+1]-cy)*Nr[3*i+1]+(P[3*i+2]-cz)*Nr[3*i+2];const nsg=sg<0?-1:1;if(nsg<0)for(let i=0;i<Nr.length;i++)Nr[i]=-Nr[i];
-  let D=null;if(window.__SPREAD&&__SPREAD[s]){const q=new Int16Array((await inflate(__SPREAD[s])).buffer);D=new Float32Array(q.length);for(let i=0;i<q.length;i++)D[i]=q[i]/100}
-  S.key[s]=new Int8Array((await inflate(KEY[s])).buffer);const ao=window.__AO&&__AO[s]?await inflate(__AO[s]):new Uint8Array(nv).fill(200);
   let rad=0;for(let i=0;i<nv;i++)rad=Math.max(rad,Math.hypot(P[3*i]-cx,P[3*i+1]-cy,P[3*i+2]-cz));
-  S.H[s]={ao,s,nv,P,F,Nr,nsg,D,Q:P,dep,rad,ptr:deg,nb,len,ctr:[cx,cy,cz],seeds:[],lab:new Int16Array(nv).fill(-1),col:new Uint8Array(nv*3)}}
+  return{ao,s,nv,P,F,Nr,nsg,D,Q:P,dep,rad,ptr:deg,nb,len,ctr:[cx,cy,cz],seeds:[],lab:new Int16Array(nv).fill(-1),col:new Uint8Array(nv*3)}}
 function normals(P,F,sg){const Nr=new Float32Array(P.length);for(let i=0;i<F.length;i+=3){const a=3*F[i],b=3*F[i+1],c=3*F[i+2],ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
     const nx=(uy*vz-uz*vy)*sg,ny=(uz*vx-ux*vz)*sg,nz=(ux*vy-uy*vx)*sg;Nr[a]+=nx;Nr[a+1]+=ny;Nr[a+2]+=nz;Nr[b]+=nx;Nr[b+1]+=ny;Nr[b+2]+=nz;Nr[c]+=nx;Nr[c+1]+=ny;Nr[c+2]+=nz}return Nr}
 // Sylvian spread: insula and circular sulcus stay put, the opercula lift away smoothly (displacement field precomputed offline)
-let spT=0,spBusy=0;function applySpread(t){spT=t;if(spBusy)return;spBusy=1;requestAnimationFrame(()=>{spBusy=0;
-  for(const s of['lh','rh']){const h=S.H[s];if(!h.D)continue;const Q=spT?new Float32Array(h.P.length):h.P;if(spT)for(let i=0;i<Q.length;i++)Q[i]=h.P[i]+spT*h.D[i];h.Q=Q;
-    const N=spT?normals(Q,h.F,h.nsg):h.Nr;gl.bindBuffer(gl.ARRAY_BUFFER,h.bP);gl.bufferData(gl.ARRAY_BUFFER,Q,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,h.bN);gl.bufferData(gl.ARRAY_BUFFER,N,gl.DYNAMIC_DRAW)}draw()})}
+let spT=0,spBusy=0;function applySpread(t,now){spT=t;$('spread').value=Math.round(t*100);if(now){spreadNow();return}if(spBusy)return;spBusy=1;requestAnimationFrame(()=>{spBusy=0;spreadNow()})}
+function spreadNow(){for(const s of['lh','rh']){const h=S.H[s];if(!h||!h.D||h.spT===spT)continue;h.spT=spT;const Q=spT?new Float32Array(h.P.length):h.P;if(spT)for(let i=0;i<Q.length;i++)Q[i]=h.P[i]+spT*h.D[i];h.Q=Q;
+    const N=spT?normals(Q,h.F,h.nsg):h.Nr;gl.bindBuffer(gl.ARRAY_BUFFER,h.bP);gl.bufferData(gl.ARRAY_BUFFER,Q,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,h.bN);gl.bufferData(gl.ARRAY_BUFFER,N,gl.DYNAMIC_DRAW)}draw()}
 // ---- WebGL
 const cv=$('cv'),gl=cv.getContext('webgl2',{antialias:true,preserveDrawingBuffer:false});let prog,U={};
 const VS=`#version 300 es
@@ -155,19 +172,21 @@ void main(){if(pick==1){o=vec4(vid,1.);return;}vec3 N=normalize(vn),V=normalize(
     lit=lit*mix(vec3(1.),vec3(.45,.3,.25),f)+fc*fla*2.6+vec3(1.,.32,.04)*rim*f*(.9+.5*sin(tm*6.+vp.y*.15))+vec3(.5,.06,0.)*(1.-ao)*f*(.6+.4*sin(tm*3.+vp.x*.3));}}
   lit*=1.12;o=vec4(lit/(1.+.22*lit)*1.06,1.);}`;
 function glInit(){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-  for(const u of['VP','pick','cam','show','heat','tm'])U[u]=gl.getUniformLocation(prog,u);let off=0;
-  for(const s of['lh','rh']){const h=S.H[s];h.vao=gl.createVertexArray();gl.bindVertexArray(h.vao);
+  for(const u of['VP','pick','cam','show','heat','tm'])U[u]=gl.getUniformLocation(prog,u);
+  S.fbo=gl.createFramebuffer();S.fbT=gl.createTexture();S.fbD=gl.createRenderbuffer()}
+function upload(HH){let off=0;
+  for(const s of['lh','rh']){const h=HH[s];h.spT=0;h.vao=gl.createVertexArray();gl.bindVertexArray(h.vao);
     const buf=(name,data,n,type,norm)=>{const b=gl.createBuffer(),l=gl.getAttribLocation(prog,name);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,type,norm,0,0);return b};
     h.bP=buf('p',h.P,3,gl.FLOAT,false);h.bN=buf('nr',h.Nr,3,gl.FLOAT,false);h.bC=buf('c',h.col,3,gl.UNSIGNED_BYTE,true);
     const ids=new Uint8Array(h.nv*3);h.off=off;for(let i=0;i<h.nv;i++){const k=off+i+1;ids[3*i]=k&255;ids[3*i+1]=(k>>8)&255;ids[3*i+2]=k>>16}off+=h.nv;buf('id',ids,3,gl.UNSIGNED_BYTE,true);buf('ao',h.ao,1,gl.UNSIGNED_BYTE,true);
-    const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,h.F,gl.STATIC_DRAW);gl.bindVertexArray(null)}
-  S.fbo=gl.createFramebuffer();S.fbT=gl.createTexture();S.fbD=gl.createRenderbuffer()}
-const shown=()=>S.hemi==='both'?['lh','rh']:[S.hemi];
-const visible=()=>S.stage==='name'&&S.cur?[S.cur.s]:S.hemi!=='both'||S.disp==='both'?shown():[S.disp];
-function dispUI(){const one=S.hemi!=='both'||S.stage==='name';$('tools').toggleAttribute('data-one',one);for(const b of $('disp').children)b.setAttribute('aria-pressed',b.dataset.v===S.disp)}
+    const e=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,h.F,gl.STATIC_DRAW);gl.bindVertexArray(null)}}
+const shown=()=>S.brain==='pg'||S.hemi==='both'?['lh','rh']:[S.hemi];
+const visible=()=>{if(S.stage==='name'&&S.cur)return[S.cur.s];const sh=shown();return sh.length>1&&S.disp!=='both'?[S.disp]:sh};
+function dispUI(){const one=S.brain==='edlow'&&(S.hemi!=='both'||S.stage==='name');$('tools').toggleAttribute('data-one',one);for(const b of $('disp').children)b.setAttribute('aria-pressed',b.dataset.v===S.disp)}
 // camera
 const cam={az:0,el:0.15,dist:240,ctr:[0,0,0]};
-function view(v){const vis=visible();if(v==='med'&&vis.length>1){S.disp='lh';dispUI();fit();return view(v)}S.lastView=v;const lat=vis.length>1?1:vis[0]==='rh'?-1:1;
+// side: which hemisphere a lateral or medial view looks at when both are shown (default left)
+function view(v,side){const vis=visible();if(v==='med'&&vis.length>1){S.disp=side||'lh';dispUI();fit();return view(v)}S.lastView=v;const lat=vis.length>1?(side==='rh'?-1:1):vis[0]==='rh'?-1:1;
   const A={lat:[lat>0?Math.PI/2:-Math.PI/2,0.1],med:[lat>0?-Math.PI/2:Math.PI/2,0.1],sup:[0,1.5],inf:[Math.PI,-1.5],ant:[0,0.1],post:[Math.PI,0.1]}[v];cam.az=A[0];cam.el=A[1];frame();draw()}
 function fit(){const v=visible(),hs=v.map(s=>S.H[s]);cam.ctr=[0,1,2].map(k=>hs.reduce((a,h)=>a+h.ctr[k],0)/hs.length);
   frame()}
@@ -195,7 +214,7 @@ function embers(dt){const hot=dt>=0&&(S.heat||0)>=.86&&!still.matches,d=devicePi
   ex.globalCompositeOperation='lighter';for(let i=EM.length-1;i>=0;i--){const e=EM[i];e.x+=e.vx*dt+Math.sin(e.y*.02)*.6*d;e.y+=e.vy*dt;e.l-=dt*.45;if(e.l<=0){EM.splice(i,1);continue}
     ex.fillStyle=`rgba(255,${Math.round(120+100*e.l)},40,${e.l})`;ex.beginPath();ex.arc(e.x,e.y,e.r,0,7);ex.fill()}}
 requestAnimationFrame(tick);
-function render(){raf=0;if(!prog)return;const d=devicePixelRatio||1,W=Math.round(cv.clientWidth*d),H=Math.round(cv.clientHeight*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+function render(){raf=0;if(!prog||!S.H.lh||!S.H.lh.vao)return;const d=devicePixelRatio||1,W=Math.round(cv.clientWidth*d),H=Math.round(cv.clientHeight*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
   const m=mats();gl.uniformMatrix4fv(U.VP,false,m.VP);gl.uniform3fv(U.cam,m.e);gl.uniform1i(U.pick,0);gl.uniform1i(U.show,S.stage==='setup'?1:0);gl.uniform1f(U.heat,S.heat||0);gl.uniform1f(U.tm,performance.now()/1000);S.VP=m.VP;
   for(const s of visible()){gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}gl.bindVertexArray(null)}
@@ -231,7 +250,7 @@ function overall(){let ok=0,all=0;for(const s of shown()){const h=S.H[s];for(let
 function score(){const n=T.map(()=>({i:0,p:0,t:0}));for(const s of shown()){const h=S.H[s];for(let v=0;v<h.nv;v++){const t=scored(h,v);if(t<0)continue;n[t].t++;const p=eff(h,v);if(p>=0){n[p].p++;if(p===t)n[t].i++}}}
   return n.map(x=>x.t?x.i/x.t:null)}
 const CREAM=[.93,.88,.80],DARK=[.32,.30,.33],GREY=[.6,.6,.62];
-function colours(){for(const s of shown()){const h=S.H[s],C=h.col,K=S.key[s];
+function colours(){if(S.brain==='pg'){colourPG();return}for(const s of shown()){const h=S.H[s],C=h.col,K=S.key[s];
   for(let v=0;v<h.nv;v++){const t=scored(h,v);const pre=S.stage==='setup';let c=t===-2?DARK:t===-3&&!pre?GREY:CREAM,k=1-0.45*Math.min(1,Math.max(0,(h.dep[v]-2)/14));
     if(!pre&&t>=0&&S.hints.lobe&&S.level!=='lobes'){const lc=hsl(HUE[T[t].lobe]??0,.45,.6);c=[c[0]*.6+lc[0]*.4,c[1]*.6+lc[1]*.4,c[2]*.6+lc[2]*.4]}
     if(S.stage==='seed'||S.stage==='results'){const p=h.lab[v];if(p>=0){c=T[p].col;if(S.check&&t>=0)c=eff(h,v)===t?[.17,.65,.59]:[.89,.38,.25]}
@@ -245,7 +264,10 @@ function colours(){for(const s of shown()){const h=S.H[s],C=h.col,K=S.key[s];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seg=(id,opts,val)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const swatch=c=>`rgb(${c.map(x=>Math.round(x*255)).join(',')})`;
-function setup(){S.stage='setup';S.cur=null;dispUI();S.check=false;$('side').innerHTML=`<h2>Game</h2>${seg('gMode',[['seed','Seed the gyri'],['name','Name it']],S.mode)}
+const brainPick=()=>`<h2>Choose your brain</h2><div class="brains" id="gBrain">${Object.entries(BR).map(([k,b])=>`<button data-v="${k}" aria-pressed="${k===S.brain}"><b>${esc(b.name)}</b><span>${esc(b.sub)}</span>${b.H.lh?'':`<em>${b.mb} MB to load</em>`}</button>`).join('')}</div>`;
+function bindBrain(){$('gBrain').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==S.brain)selectBrain(b.dataset.v)}}
+function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;if(S.brain==='pg'){setupPG();return}
+  $('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('gMode',[['seed','Seed the gyri'],['name','Name it']],S.mode)}
   <h2>Mode</h2>${seg('gRun',[['practice','Practice'],['test','Test']],S.run)}
   <p class="note">${S.run==='practice'?'Feedback as you go.':'Scored at the end, then the answer slides in.'}</p>
   <h2>Targets</h2>${seg('gLevel',[['lobes','Lobes'],['gyri','Gyri']],S.level)}
@@ -258,13 +280,14 @@ function setup(){S.stage='setup';S.cur=null;dispUI();S.check=false;$('side').inn
   <div class="row"><input type="checkbox" id="hOut" ${S.hints.outline?'checked':''}><label for="hOut">Outlines of every target</label></div>
   <div class="startbar"><div class="diff" id="diff"></div><button class="go" id="go">Start</button></div>`;
   const bind=(id,k)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;if(k==='hemi'){S.disp='both';dispUI();fit();view('lat')}setup();colours()};
-  bind('gMode','mode');if($('gFocus'))bind('gFocus','focus');$('gTol').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tol=+b.dataset.v;setup();colours()};bind('gRun','run');bind('gLevel','level');bind('gHemi','hemi');
+  bindBrain();bind('gMode','mode');if($('gFocus'))bind('gFocus','focus');$('gTol').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tol=+b.dataset.v;setup();colours()};bind('gRun','run');bind('gLevel','level');bind('gHemi','hemi');
   $('gPreset').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.v;S.hints={lobe:p!=='hard',depth:true,outline:p==='easy'};setup();colours()};
   $('hLobe').onchange=e=>{S.hints.lobe=e.target.checked;colours()};$('hOut').onchange=e=>{S.hints.outline=e.target.checked;colours()};
   showDiff();$('go').onclick=start;T=targets(S.level);tmap={};T.forEach((t,i)=>t.ls.forEach(l=>tmap[l]=i));remap();for(const s of['lh','rh']){S.H[s].seeds=[];S.H[s].lab.fill(-1)}
   $('msg').textContent='Drag to turn, scroll or pinch to zoom. Pick a game, then Start.'}
 // how hard the player is making it, 0..1: drives the colour (and the fire) of the brain on the select screen
-function difficulty(){const g=S.level==='gyri';   // any gyri game is harder than any lobes game: lobes span 0.05-0.40, gyri 0.50-1
+function difficulty(){if(S.brain==='pg')return QDIFF[QZ.tier]+(QZ.type==='find'?.07:0);   // starter quiz: 0.04-0.42, below most 7T games
+  const g=S.level==='gyri';   // any gyri game is harder than any lobes game: lobes span 0.05-0.40, gyri 0.50-1
   const P=[[S.run==='test',.2],[S.tol===3,.15],[S.tol!==10,.1],[!S.hints.outline,.15],[S.hemi==='both',.1],[S.mode==='seed',.1]];
   if(g)P.push([!S.hints.lobe,.15],[S.focus==='all',.15]);
   const m=P.reduce((a,[on,w])=>a+(on?w:0),0)/P.reduce((a,[,w])=>a+w,0);return g?.5+.5*m:.05+.35*m}
@@ -307,6 +330,166 @@ function nameResults(){S.stage='setup';S.cur=null;dispUI();const r=S.answers.fil
   $('side').innerHTML=`<h2>Your score</h2><p class="big">${r} of ${S.answers.length}</p><p class="note">Time ${Math.round((Date.now()-S.t0)/1000)} s.</p>
   <table>${S.answers.map(a=>`<tr><td>${esc(T[a.t].name)} <span class="note">(${a.s==='lh'?'L':'R'})</span></td><td class="n" style="color:${a.ok?'var(--ok)':'var(--bad)'}">${a.ok?'right':esc(T[a.a].name)}</td></tr>`).join('')}</table><button class="go" id="again">Play again</button>`;
   $('again').onclick=()=>{fit();setup();colours()};fit();colours()}
+// ---- starter brain quiz (from the brain playground): name the highlighted lobe, gyrus or sulcus, or find it
+const PGN=["Superior frontal gyrus","Middle frontal gyrus","Frontal pole","Precentral gyrus","IFG, pars opercularis","IFG, pars triangularis","IFG, pars orbitalis","Orbital gyri","Gyrus rectus","Paracentral lobule",
+  "Postcentral gyrus","Superior parietal lobule","Supramarginal gyrus","Angular gyrus","Precuneus","Superior temporal gyrus","Transverse temporal (Heschl's) gyrus","Middle temporal gyrus","Inferior temporal gyrus","Temporal pole",
+  "Fusiform gyrus","Parahippocampal gyrus and uncus","Cingulate gyrus","Isthmus of cingulate","Lateral occipital gyri","Cuneus","Lingual gyrus","Insula, short gyri","Insula, long gyri","Circular sulcus of insula","Medial wall (non-cortical cut)"];
+const PGL=[..."FFFFFFFFFFPPPPPTTTTTTLLLOOOIII"].map(c=>({F:'Frontal',P:'Parietal',T:'Temporal',O:'Occipital',L:'Limbic',I:'Insula'})[c]).concat(['Other']);
+const MW=30,gi=n=>PGN.indexOf(n);
+const QZ={tier:3,type:'name',q:null,answered:false,right:0,total:0,streak:0,best:0,recent:[]};
+const QDIFF=[0,.04,.11,.19,.27,.35];
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+QZ.tier=+store('braingame-pg-tier')||3;QZ.type=store('braingame-pg-type')==='find'?'find':'name';
+const bestKey=()=>'braingame-pg-best-'+QZ.tier+'-'+QZ.type;
+const QLOBES=['Frontal','Parietal','Temporal','Occipital','Limbic','Insula'];
+const QPOOL=PGN.map((_,g)=>g).filter(g=>g!==MW&&g!==23&&g!==29);
+const hemiWord=h=>h==='lh'?'left':'right';
+// views chosen the way you'd teach them
+const QVIEW={'Superior frontal gyrus':'sup','Middle frontal gyrus':'lat','Frontal pole':'ant','Precentral gyrus':'lat','IFG, pars opercularis':'lat','IFG, pars triangularis':'lat',
+  'IFG, pars orbitalis':'lat','Orbital gyri':'inf','Gyrus rectus':'inf','Paracentral lobule':'med','Postcentral gyrus':'lat','Superior parietal lobule':'sup','Supramarginal gyrus':'lat',
+  'Angular gyrus':'lat','Precuneus':'med','Superior temporal gyrus':'lat',"Transverse temporal (Heschl's) gyrus":'lat','Middle temporal gyrus':'lat','Inferior temporal gyrus':'lat',
+  'Temporal pole':'inf','Fusiform gyrus':'inf','Parahippocampal gyrus and uncus':'med','Cingulate gyrus':'med','Lateral occipital gyri':'lat',
+  'Cuneus':'med','Lingual gyrus':'med','Insula, short gyri':'lat','Insula, long gyri':'lat'};
+const QLVIEW={Frontal:'lat',Parietal:'lat',Temporal:'lat',Occipital:'post',Limbic:'med',Insula:'lat'};
+const QSPREAD=new Set(["Transverse temporal (Heschl's) gyrus",'Insula, short gyri','Insula, long gyri']);   // need the Sylvian fissure opened
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+// sulci: deep band where two specific gyri meet; circular sulcus from its label; interhemispheric = medial cortex near the midline
+const SDEF=[
+  ['Central sulcus',['Precentral gyrus'],['Postcentral gyrus'],'lat'],
+  ['Sylvian fissure',['Superior temporal gyrus',"Transverse temporal (Heschl's) gyrus",'Temporal pole'],['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis','Orbital gyri','Precentral gyrus','Postcentral gyrus','Supramarginal gyrus'],'lat'],
+  ['Parieto-occipital sulcus',['Precuneus'],['Cuneus'],'med'],
+  ['Calcarine sulcus',['Cuneus'],['Lingual gyrus'],'med'],
+  ['Cingulate sulcus',['Cingulate gyrus'],['Superior frontal gyrus','Paracentral lobule'],'med'],
+  ['Superior frontal sulcus',['Superior frontal gyrus'],['Middle frontal gyrus'],'sup'],
+  ['Inferior frontal sulcus',['Middle frontal gyrus'],['IFG, pars opercularis','IFG, pars triangularis'],'lat'],
+  ['Precentral sulcus',['Precentral gyrus'],['Superior frontal gyrus','Middle frontal gyrus','IFG, pars opercularis'],'lat'],
+  ['Postcentral sulcus',['Postcentral gyrus'],['Superior parietal lobule','Supramarginal gyrus'],'lat'],
+  ['Intraparietal sulcus',['Superior parietal lobule'],['Supramarginal gyrus','Angular gyrus'],'lat'],
+  ['Superior temporal sulcus',['Superior temporal gyrus'],['Middle temporal gyrus'],'lat'],
+  ['Inferior temporal sulcus',['Middle temporal gyrus'],['Inferior temporal gyrus'],'lat'],
+  ['Collateral sulcus',['Fusiform gyrus'],['Parahippocampal gyrus and uncus','Lingual gyrus'],'inf'],
+  ['Occipitotemporal sulcus',['Inferior temporal gyrus'],['Fusiform gyrus'],'inf'],
+  ['Olfactory sulcus',['Gyrus rectus'],['Orbital gyri'],'inf'],
+  ['Circular sulcus of insula',null,null,'lat'],
+  ['Interhemispheric fissure',null,null,'sup']];
+const SN=SDEF.map(d=>d[0]),S_CIRC=SN.indexOf('Circular sulcus of insula'),S_IHF=SN.indexOf('Interhemispheric fissure');
+// per-vertex sulcus (0 none, k+1 = SDEF[k]); same algorithm as the playground, run in its RAS frame so results match
+function sulcInit(){for(const s of['lh','rh']){const G=BR.pg.H[s];if(G.sul)continue;const n=G.nv,gy=G.gy,dep=G.dep,ix=G.F,sul=new Uint8Array(n);
+  const cnt0=new Uint32Array(n+1);for(let f=0;f<ix.length;f+=3){cnt0[ix[f]+1]+=2;cnt0[ix[f+1]+1]+=2;cnt0[ix[f+2]+1]+=2}for(let i=0;i<n;i++)cnt0[i+1]+=cnt0[i];
+  const at=cnt0.slice(0,n),lst=new Uint32Array(cnt0[n]),add=(a,b)=>{lst[at[a]++]=b};
+  for(let f=0;f<ix.length;f+=3){const a=ix[f],b=ix[f+1],c=ix[f+2];add(a,b);add(a,c);add(b,a);add(b,c);add(c,a);add(c,b)}const off=cnt0;
+  const P=new Float32Array(n*3);for(let i=0;i<n;i++){P[3*i]=-G.P[3*i];P[3*i+1]=G.P[3*i+2];P[3*i+2]=G.P[3*i+1]}   // world -> RAS
+  let N=new Float32Array(n*3);for(let f=0;f<ix.length;f+=3){const a=ix[f]*3,c=ix[f+1]*3,d=ix[f+2]*3;const ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[d]-P[a],vy=P[d+1]-P[a+1],vz=P[d+2]-P[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;for(const k of[a,c,d]){N[k]+=nx;N[k+1]+=ny;N[k+2]+=nz}}
+  for(let it=0;it<4;it++){const nx=new Float32Array(n*3);for(let i=0;i<n;i++){let sx=N[i*3],sy=N[i*3+1],sz=N[i*3+2];for(let k=off[i];k<off[i+1];k++){const j=lst[k];sx+=N[j*3];sy+=N[j*3+1];sz+=N[j*3+2]}nx[i*3]=sx;nx[i*3+1]=sy;nx[i*3+2]=sz}N=nx}
+  for(let i=0;i<n;i++){const L=Math.hypot(N[i*3],N[i*3+1],N[i*3+2])||1;N[i*3]/=L;N[i*3+1]/=L;N[i*3+2]/=L}
+  const deep=i=>dep[i]>.8,pairK=new Map();
+  SDEF.forEach((d,k)=>{if(!d[1])return;for(const x of d[1])for(const y of d[2]){const a=gi(x),b=gi(y);pairK.set(a*64+b,k);pairK.set(b*64+a,k)}});
+  const C=4,hk=(x,y,z)=>((Math.floor(x/C)*73856093)^(Math.floor(y/C)*19349663)^(Math.floor(z/C)*83492791)),hash=new Map();
+  for(let i=0;i<n;i++){if(!deep(i))continue;const k=hk(P[i*3],P[i*3+1],P[i*3+2]);let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(i)}
+  const vote=new Int16Array(n).fill(-1),cnt=new Float32Array(SDEF.length);
+  for(let i=0;i<n;i++){if(!deep(i))continue;const a=gy[i];if(a===MW)continue;const x=P[i*3],y=P[i*3+1],z=P[i*3+2],nx=N[i*3],ny=N[i*3+1],nz=N[i*3+2];cnt.fill(0);let any=false;
+    for(let st=1;st<=6;st+=1.5){const l=hash.get(hk(x+nx*st,y+ny*st,z+nz*st));if(!l)continue;
+      for(const j of l){const b=gy[j];if(b===a)continue;const dx=P[j*3]-x,dy=P[j*3+1]-y,dz=P[j*3+2]-z,dd=Math.hypot(dx,dy,dz);if(dd>6.5||dd<.3)continue;
+        if((dx*nx+dy*ny+dz*nz)<.5*dd)continue;if(nx*N[j*3]+ny*N[j*3+1]+nz*N[j*3+2]>-.2)continue;const k=pairK.get(a*64+b);if(k===undefined)continue;cnt[k]+=1/(1+dd);any=true}}
+    if(any){let bk=0;for(let k=1;k<cnt.length;k++)if(cnt[k]>cnt[bk])bk=k;vote[i]=bk}}
+  for(let it=0;it<3;it++){const nv=vote.slice();for(let i=0;i<n;i++){if(!deep(i))continue;const c=new Map();c.set(vote[i],1.5);
+      for(let e=off[i];e<off[i+1];e++){const v=vote[lst[e]];c.set(v,(c.get(v)||0)+1)}let best=vote[i],bc=0;for(const[v,cc]of c)if(cc>bc){bc=cc;best=v}nv[i]=best}vote.set(nv)}
+  for(let i=0;i<n;i++)if(vote[i]>=0)sul[i]=vote[i]+1;
+  {const seen=new Uint8Array(n);for(let i=0;i<n;i++){if(!sul[i]||seen[i])continue;const k=sul[i],comp=[i];seen[i]=1;
+      for(let q=0;q<comp.length;q++){const u=comp[q];for(let e=off[u];e<off[u+1];e++){const w=lst[e];if(!seen[w]&&sul[w]===k){seen[w]=1;comp.push(w)}}}
+      if(comp.length<60)for(const u of comp)sul[u]=0}}
+  const CS=gi('Circular sulcus of insula');for(let i=0;i<n;i++)if(gy[i]===CS&&!sul[i])sul[i]=S_CIRC+1;
+  const sd=s==='lh'?1:-1;let mx=-1e9;for(let i=0;i<n;i++)mx=Math.max(mx,sd*P[i*3]);
+  for(let i=0;i<n;i++){const g=gy[i];if(sul[i]||g===MW||PGL[g]==='Limbic')continue;if(sd*P[i*3]>mx-8&&sd*N[i*3]>.6)sul[i]=S_IHF+1}
+  G.sul=sul}}
+// the sulcus under (or a few millimetres along the surface from) a picked vertex
+function sulAt(h,v){if(h.sul[v])return h.sul[v]-1;const seen=new Set([v]);let fr=[v];
+  for(let hop=0;hop<8;hop++){const nx=[];for(const u of fr)for(let j=h.ptr[u];j<h.ptr[u+1];j++){const w=h.nb[j];if(seen.has(w))continue;seen.add(w);if(h.sul[w])return h.sul[w]-1;nx.push(w)}fr=nx}return -1}
+// difficulty levels: what is asked, how finely gyri are split, how many choices
+const TIERS=[null,
+  {name:'Beginner',n:3,mix:{lobe:.65,sul:.35},gyri:null,sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus'],say:'Lobes and the four great fissures. Three choices.'},
+  {name:'Novice',n:4,mix:{lobe:.25,gyr:.45,sul:.3},gyri:'coarse',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula'],say:'Lobes, the main gyri and seven sulci. Four choices.'},
+  {name:'Intermediate',n:5,mix:{gyr:.65,sul:.35},gyri:'binned',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula','Superior frontal sulcus','Inferior frontal sulcus','Precentral sulcus','Postcentral sulcus','Intraparietal sulcus','Superior temporal sulcus'],say:'Every gyrus (IFG and insula kept whole) and thirteen sulci. Five choices.'},
+  {name:'Advanced',n:6,mix:{gyr:.65,sul:.35},gyri:'half',sul:null,say:'Every gyrus and sulcus, the IFG and insula sometimes split. Six choices, some from the same lobe.'},
+  {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',sul:null,near:true,say:'Every gyrus split into its parts and every sulcus. Eight choices, mostly neighbours.'}];
+const BIN_IFG=['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis'],BIN_INS=['Insula, short gyri','Insula, long gyri'];
+function gyItem(label,names,v){const gs=names.map(gi);return{kind:'gyr',key:'g:'+label,label,gs,lobe:PGL[gs[0]],view:v||QVIEW[names[0]]||'lat',spread:names.some(x=>QSPREAD.has(x))}}
+function gyriItems(mode){const solo=n=>gyItem(n,[n]),all=QPOOL.map(g=>PGN[g]);
+  if(mode==='coarse')return[solo('Superior frontal gyrus'),solo('Middle frontal gyrus'),gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),solo('Precentral gyrus'),solo('Postcentral gyrus'),
+    solo('Superior parietal lobule'),solo('Supramarginal gyrus'),solo('Angular gyrus'),solo('Precuneus'),gyItem('Superior temporal gyrus',['Superior temporal gyrus',"Transverse temporal (Heschl's) gyrus"],'lat'),
+    solo('Middle temporal gyrus'),solo('Inferior temporal gyrus'),solo('Fusiform gyrus'),solo('Parahippocampal gyrus and uncus'),solo('Cingulate gyrus'),solo('Lateral occipital gyri'),
+    solo('Cuneus'),solo('Lingual gyrus'),gyItem('Insula',BIN_INS,'lat'),gyItem('Orbitofrontal gyri',['Orbital gyri','Gyrus rectus'],'inf')];
+  const split=all.map(solo),binned=all.filter(n=>!BIN_IFG.includes(n)&&!BIN_INS.includes(n)).map(solo).concat([gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),gyItem('Insula',BIN_INS,'lat')]);
+  if(mode==='binned')return binned;if(mode==='split')return split;return Math.random()<.5?split:binned}
+function qzPools(){const T=TIERS[QZ.tier];
+  return{lobe:QLOBES.map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula'})),
+    gyr:T.gyri?gyriItems(T.gyri):[],
+    sul:SN.map((n,s)=>({kind:'sul',key:'s:'+n,s,label:n,view:SDEF[s][3],spread:s===S_CIRC})).filter(it=>!T.sul||T.sul.includes(it.label))}}
+const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCase());
+function setupPG(){S.disp='both';$('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('qType',[['name','Name it'],['find','Find it']],QZ.type)}
+  <p class="note">${QZ.type==='name'?'A region lights up; pick its name.':'Click the region you are asked for, on the right side of the brain.'}</p>
+  <h2>Level</h2>${seg('qTier',[1,2,3,4,5].map(t=>[String(t),String(t)]),String(QZ.tier))}
+  <p class="note"><b>${TIERS[QZ.tier].name}.</b> ${TIERS[QZ.tier].say}</p>
+  <div class="startbar"><div class="diff" id="diff"></div><button class="go" id="go">Start</button></div>`;
+  bindBrain();
+  $('qType').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.type=b.dataset.v;store('braingame-pg-type',QZ.type);setupPG()};
+  $('qTier').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.tier=+b.dataset.v;store('braingame-pg-tier',QZ.tier);setupPG()};
+  showDiff();$('go').onclick=qzStart;$('msg').textContent='Drag to turn, scroll or pinch to zoom. Pick a game, then Start.'}
+function qzStart(){$('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
+  if(!BR.pg.H.lh.sul){$('msg').textContent='Finding the sulci…';setTimeout(()=>{sulcInit();qzNew()},30)}else qzNew()}
+function qzNew(){const T=TIERS[QZ.tier],P=qzPools(),h=Math.random()<.5?'lh':'rh';
+  let r=Math.random(),kind='lobe';for(const k in T.mix){if(r<T.mix[k]){kind=k;break}r-=T.mix[k]}
+  const pool=P[kind],fresh=pool.filter(x=>!QZ.recent.includes(x.key)),it=rand(fresh.length?fresh:pool);
+  const keep=Math.min(12,Math.max(2,Math.floor((P.lobe.length*(T.mix.lobe?1:0)+P.gyr.length+P.sul.length)*.4)));QZ.recent.push(it.key);while(QZ.recent.length>keep)QZ.recent.shift();
+  QZ.hue=360*Math.random();QZ.hl=hsl(QZ.hue,.78,.55);   // a new highlight colour every question
+  let others=pool.filter(x=>x.key!==it.key);
+  if(kind==='gyr'&&(T.near||QZ.tier>=4)){const same=shuffle(others.filter(x=>x.lobe===it.lobe)),rest=shuffle(others.filter(x=>x.lobe!==it.lobe));others=same.slice(0,T.near?T.n-2:2).concat(rest)}else shuffle(others);
+  QZ.q={it,h,opts:shuffle([it,...others.slice(0,T.n-1)]),pool};QZ.answered=false;QZ.mark=QZ.type==='name';QZ.hovS=-1;qzShow()}
+function qzShow(){const q=QZ.q,it=q.it;S.disp=it.view==='med'?q.h:'both';dispUI();applySpread(it.spread?1:0,true);fit();view(it.view,q.h);
+  const what=it.kind==='sul'&&it.s===S_IHF?'the interhemispheric fissure':'the '+hemiWord(q.h)+' '+lc(it.label);
+  $('side').innerHTML=`<h2>${TIERS[QZ.tier].name} · ${QZ.type==='name'?'Name it':'Find it'}</h2>
+  <p class="prompt">${QZ.type==='name'?'Which '+({lobe:'lobe',gyr:'gyrus',sul:'sulcus'})[it.kind]+' is highlighted?':'Click '+esc(what)+'.'}</p>
+  ${QZ.type==='name'?`<div class="choices${q.opts.length>5?' many':''}" id="ch">${q.opts.map((o,i)=>`<button data-o="${i}"><span class="k">${i+1}</span>${esc(o.label)}</button>`).join('')}</div>`:''}
+  <p class="fb" id="fb" aria-live="polite"></p>
+  <div class="seg"><button id="skip">Skip</button><button id="nx" class="go" style="margin:0" hidden>Next</button></div>
+  <p class="note" id="qs"></p><button style="width:100%;margin-top:6px" id="quit">New game</button>`;
+  if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b||QZ.answered)return;const ok=q.opts[+b.dataset.o].key===it.key;if(!ok)b.classList.add('wrong');qzAnswer(ok)};
+  $('skip').onclick=()=>{QZ.streak=0;qzNew()};$('nx').onclick=qzNew;$('quit').onclick=()=>{applySpread(0,true);S.disp='both';fit();view('lat');setup();colours()};
+  $('msg').textContent=QZ.type==='find'?(it.kind==='sul'?'Hover to see which sulcus you are on, then click it. ':'')+'Drag to turn.':'Keys 1-'+q.opts.length+' answer. Drag to turn.';
+  qzScore();colours()}
+function qzScore(){$('qs').textContent=QZ.right+' of '+QZ.total+(QZ.streak>1?' · streak '+QZ.streak:'')+(QZ.best?' · best streak '+QZ.best:'')}
+function qzAnswer(ok,txt){if(QZ.answered)return;QZ.answered=true;QZ.total++;
+  if(ok){QZ.right++;QZ.streak++;if(QZ.streak>QZ.best){QZ.best=QZ.streak;store(bestKey(),QZ.best)}}else QZ.streak=0;
+  const it=QZ.q.it;$('fb').textContent=ok?'Right: '+it.label+'.':(txt?txt+' ':'')+'It was the '+(it.label==='Insula'?'insula':lc(it.label))+'.';$('fb').className='fb '+(ok?'ok':'no');
+  QZ.mark=true;QZ.hovS=-1;if($('ch'))$('ch').querySelectorAll('button').forEach(b=>{b.disabled=true;if(QZ.q.opts[+b.dataset.o].key===it.key)b.classList.add('right')});
+  $('skip').hidden=true;$('nx').hidden=false;$('nx').focus();qzScore();colours()}
+function qzFind(hit){const q=QZ.q,it=q.it,{h,v}=hit,g=h.gy[v];if(g===MW){$('msg').textContent='That is the medial cut, not cortex.';return}let ok,what;
+  if(it.kind==='sul'){const sv=sulAt(h,v);if(sv<0){$('msg').textContent='Not on a named sulcus there. Hover until one lights up.';return}ok=sv===it.s;what=lc(SN[sv]);if(ok&&it.s===S_IHF){qzAnswer(true);return}}
+  else if(it.kind==='lobe'){ok=PGL[g]===it.lobe;what=PGL[g]==='Insula'?'insula':lc(PGL[g])+' lobe'}
+  else{ok=it.gs.includes(g);const own=q.pool.find(x=>x.gs.includes(g));what=own?lc(own.label):lc(PGN[g])}
+  const right=ok&&h.s===q.h;qzAnswer(right,right?'':ok?'Right structure, wrong side.':'You clicked the '+hemiWord(h.s)+' '+what+'.')}
+// is vertex v of hemisphere s part of the asked-for region?
+function inQ(h,v){const it=QZ.q.it,g=h.gy[v];if(it.kind==='sul')return h.sul[v]-1===it.s&&(h.s===QZ.q.h||it.s===S_IHF);if(h.s!==QZ.q.h)return false;return it.kind==='lobe'?PGL[g]===it.lobe:it.gs.includes(g)}
+function colourPG(){const q=S.stage==='quiz'&&QZ.q,mark=q&&QZ.mark,hl=QZ.hl,hv=hsl((QZ.hue+180)%360,.8,.6);
+  for(const s of['lh','rh']){const h=S.H[s],C=h.col;
+    for(let v=0;v<h.nv;v++){let c=h.gy[v]===MW?DARK:CREAM,k=1-0.45*Math.min(1,Math.max(0,(h.dep[v]-2)/14));
+      if(mark&&h.gy[v]!==MW){if(inQ(h,v)){c=hl;k=1-.25*(1-k)}else c=[.62,.6,.6]}
+      if(q&&QZ.hovS>=0&&s===QZ.hovH&&h.sul[v]-1===QZ.hovS){c=hv;k=1}
+      C[3*v]=255*Math.min(1,c[0]*k);C[3*v+1]=255*Math.min(1,c[1]*k);C[3*v+2]=255*Math.min(1,c[2]*k)}
+    gl.bindBuffer(gl.ARRAY_BUFFER,h.bC);gl.bufferData(gl.ARRAY_BUFFER,C,gl.DYNAMIC_DRAW)}draw()}
+addEventListener('keydown',e=>{if(S.stage!=='quiz'||e.target.matches('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!QZ.answered&&QZ.type==='name'&&/^[1-8]$/.test(e.key)){const b=$('ch')&&$('ch').querySelectorAll('button')[+e.key-1];if(b)b.click()}
+  else if(QZ.answered&&(e.key==='Enter'||e.key===' '||e.key==='n'||e.key==='N')){e.preventDefault();qzNew()}});
+// switching brains: load the other one the first time it is chosen
+let switching=false;
+async function selectBrain(b){if(switching)return;switching=true;store('braingame-brain',b);const B=BR[b];
+  try{if(!B.H.lh){got=0;TOTAL=B.mb*1e6;$('lt').textContent='0 MB';$('lb').style.width='0';$('load').querySelector('b').textContent='Loading the '+B.name.toLowerCase()+'…';$('load').hidden=false;
+      await(b==='pg'?loadPG():loadEdlow());upload(B.H);$('load').hidden=true}
+    S.brain=b;S.H=B.H;if(B.key)S.key=B.key;S.mapped=null;applySpread(0,true);S.disp='both';fit();view('lat');setup();colours()}
+  catch(err){console.error(err);$('load').hidden=false;$('load').innerHTML='<div><b>The brain could not load.</b>Reload the page to try again.</div>'}
+  switching=false}
 // ---- input
 let drag=null;const PT=new Map();let pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);
@@ -314,19 +497,24 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&PT.size===2){const[a,b]=[...PT.values()];cam.dist=Math.max(60,Math.min(600,pinch.dist*pinch.d/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))));draw()}});
 cv.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);if(PT.size<2)pinch=null;drag=null});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;cam.el=Math.max(-1.5,Math.min(1.5,drag.el+dy*0.008));draw()});
-cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(pinch){if(PT.size<2)pinch=null;drag=null;return}const d=drag;drag=null;if(!d||d.moved||S.stage!=='seed')return;const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(!hit)return;const{h,v}=hit;
+cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(pinch){if(PT.size<2)pinch=null;drag=null;return}const d=drag;drag=null;if(!d||d.moved||e.button!==0&&e.pointerType==='mouse')return;
+  if(S.stage==='quiz'){if(QZ.type!=='find'||QZ.answered||!QZ.q)return;const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(hit)qzFind(hit);return}
+  if(S.stage!=='seed')return;const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(!hit)return;const{h,v}=hit;
   if(scored(h,v)<-1){$('msg').textContent=scored(h,v)===-3?'That is outside the '+S.focus.toLowerCase()+' lobe. Seed a coloured-in gyrus.':'That is not cortex (the medial cut, callosum or deep nuclei). Seed a gyral crown.';return}
   S.undo.push({s:h.s,seeds:h.seeds.slice()});
   if(S.tool==='seed')h.seeds.push([v,S.sel]);else{let bi=-1,bd=36;h.seeds.forEach(([u],i)=>{const Q=h.Q,d=(Q[3*u]-Q[3*v])**2+(Q[3*u+1]-Q[3*v+1])**2+(Q[3*u+2]-Q[3*v+2])**2;if(d<bd){bd=d;bi=i}});if(bi<0){S.undo.pop();$('msg').textContent='No seed within 6 mm of that spot.';return}h.seeds.splice(bi,1)}
   flood(h);colours();seedPanel()});
+// find a sulcus: hovering lights up the sulcus under the pointer
+{let ht=0;cv.addEventListener('pointermove',e=>{if(S.stage!=='quiz'||QZ.type!=='find'||QZ.answered||!QZ.q||QZ.q.it.kind!=='sul'||e.buttons||e.pointerType!=='mouse')return;const t=performance.now();if(t-ht<50)return;ht=t;
+  const r=cv.getBoundingClientRect(),p=pick(e.clientX-r.left,e.clientY-r.top),sv=p?sulAt(p.h,p.v):-1,hh=p?p.h.s:null;if(sv!==QZ.hovS||hh!==QZ.hovH){QZ.hovS=sv;QZ.hovH=hh;colours()}});
+  cv.addEventListener('pointerleave',()=>{if(S.stage==='quiz'&&QZ.hovS>=0){QZ.hovS=-1;colours()}})}
 cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(60,Math.min(600,cam.dist*Math.exp(e.deltaY*0.0012)));draw()},{passive:false});
 $('views').onclick=e=>{const b=e.target.closest('button');if(b)view(b.dataset.v)};
 $('disp').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.disp=b.dataset.v;dispUI();fit();view(S.disp==='both'&&S.lastView==='med'?'lat':S.lastView||'lat')};
 $('spread').oninput=e=>applySpread(e.target.value/100);
 new ResizeObserver(draw).observe(cv);
 // ---- go
-(async()=>{try{await loadSide('lh');await loadSide('rh');$('load').hidden=true;glInit();fit();view('lat');setup();colours()}
-  catch(err){console.error(err);$('load').innerHTML='<div><b>The brain could not load.</b>Reload the page to try again.</div>'}})();
+glInit();selectBrain(store('braingame-brain')==='edlow'?'edlow':'pg');
 }
 </script>
 </body>
