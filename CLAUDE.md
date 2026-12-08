@@ -10,7 +10,7 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
   - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
 - **Next planned work**
-  1. ~~Bring in the easier entry tier~~ (done Dec 2026, branch `starter-tier`). "Starter brain" and "7T brain" are placeholder names for Matt to replace.
+  1. ~~Bring in the easier entry tier~~ (done Dec 2026, merged to `main` and published to the artifact). "Starter brain" and "7T brain" are placeholder names for Matt to replace.
   2. **Fix border leeway as a constant.** The Tight/Normal/Loose choice gives too little leniency; Matt can't get above about 95% even on Loose with an attempt he's happy with. Measure it rather than guess: score the key against itself with borders shifted by known amounts, and look at where real attempts lose points (stray islands in the key, unlabelled areas, regions merged or split differently). Then pick one leeway and possibly rescale the score so a good-faith attempt lands around 95-100%. Remove the selector afterwards.
   3. The answer key has **no vertices yet for fusiform (20), lateral occipital (24), isthmus (23, merged into cingulate) or circular sulcus (29)**. Matt will relabel and send a new key. Drop it in as `data/key.js` (`window.__KEY=` + the JSON his editor exports) and rerun `tools/build_spread.py`.
 
