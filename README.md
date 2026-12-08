@@ -2,7 +2,7 @@
 
 A browser game for learning lobar, gyral and sulcal anatomy on a 3D brain. Choose your brain:
 
-- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert. Play it on the 3D surface or, harder, on MRI slices (skull-stripped T1, axial, coronal and sagittal).
+- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert. Play it on the 3D surface or, harder, on MRI slices (beta; skull-stripped T1, axial, coronal and sagittal).
 - **7T brain** (harder tier): a Klingler-style white-matter surface. Seed gyri and watch them flood to the sulcal fundi, or name highlighted regions. Choose lobes or gyri, a single lobe, either or both hemispheres, practice or test mode, how much leeway to allow at borders, and how many hints to show.
 
 Both share the views, the hemisphere filter and a Sylvian spread slider that opens the fissure to show the insula. The other brain loads only when you choose it.

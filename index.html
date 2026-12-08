@@ -446,8 +446,8 @@ function qzPools(){const T=TIERS[QZ.tier];
 const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCase());
 function setupPG(){S.disp='both';$('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('qType',[['name','Name it'],['find','Find it']],QZ.type)}
   <p class="note">${QZ.type==='name'?'A region lights up; pick its name.':'Click the region you are asked for, on the right side of the brain.'}</p>
-  <h2>Show it on</h2>${seg('qBoard',[['surf','3D surface'],['mri','MRI slices']],QZ.board)}
-  ${QZ.board==='mri'?'<p class="note">Lobes and gyri on the skull-stripped T1, radiological convention (patient\'s right on screen left). Scroll or use the slider to page through slices; switch planes freely. Sulci are not asked here.</p>':''}
+  <h2>Show it on</h2>${seg('qBoard',[['surf','3D surface'],['mri','MRI slices (beta)']],QZ.board)}
+  ${QZ.board==='mri'?'<p class="note"><b>Beta:</b> territories can intermingle in the deep white matter, so trust the cortical ribbon most. Lobes and gyri on the skull-stripped T1, radiological convention (patient\'s right on screen left). Scroll or use the slider to page through slices; switch planes freely. Sulci are not asked here.</p>':''}
   <h2>Level</h2>${seg('qTier',[1,2,3,4,5].map(t=>[String(t),String(t)]),String(QZ.tier))}
   <p class="note"><b>${TIERS[QZ.tier].name}.</b> ${TIERS[QZ.tier].say}</p>
   <div class="startbar"><div class="diff" id="diff"></div><button class="go" id="go">Start</button></div>`;
