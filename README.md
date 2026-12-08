@@ -2,7 +2,7 @@
 
 A browser game for learning lobar, gyral and sulcal anatomy on a 3D brain. Choose your brain:
 
-- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert.
+- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert. Play it on the 3D surface or, harder, on MRI slices (skull-stripped T1, axial, coronal and sagittal).
 - **7T brain** (harder tier): a Klingler-style white-matter surface. Seed gyri and watch them flood to the sulcal fundi, or name highlighted regions. Choose lobes or gyri, a single lobe, either or both hemispheres, practice or test mode, how much leeway to allow at borders, and how many hints to show.
 
 Both share the views, the hemisphere filter and a Sylvian spread slider that opens the fissure to show the insula. The other brain loads only when you choose it.
@@ -25,3 +25,4 @@ Starter brain: pial surface, gyral labels, Sylvian spread and quiz from the [bra
 - `data/spread.js`: Sylvian spread displacement field
 - `data/ao.js`: baked ambient occlusion
 - `data/pg/lh.js`, `data/pg/rh.js`: the starter brain (surface, depth, gyral labels, spread, ambient occlusion), built by `tools/build_pg.py`
+- `data/pg/mri.js`: the starter brain's skull-stripped T1 and gyral label map for the MRI mode, built by `tools/build_pg_mri.py`

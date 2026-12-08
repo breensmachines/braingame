@@ -72,6 +72,10 @@ input[type=range]{width:100%}
 .choices .k{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:4px;border:1px solid currentColor;font-size:11px;opacity:.6;vertical-align:1px}
 .choices.many{grid-template-columns:1fr}.choices button:disabled{opacity:1}.choices button:disabled:not(.right):not(.wrong){opacity:.5}
 .fb{min-height:1.5em;font-weight:600;margin:10px 0}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.stage .tools[hidden],.stage .views[hidden]{display:none}
+.stage #mr{position:absolute;inset:0;width:100%;height:100%;background:#050506;cursor:crosshair;touch-action:none}.stage #mr[hidden],.mtools[hidden]{display:none}
+.mtools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.mtools button{min-height:34px;padding:4px 9px;font-size:13px;background:color-mix(in srgb,var(--panel) 85%,transparent)}.mtools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage.mri .msg{color:#bbb}
 .foot{padding:4px max(3vw,14px) 18px;color:var(--mut);font-size:12px}
 .foot a{color:inherit}
 @media(max-width:760px){.stage .tools{top:auto;bottom:40px}.wrap{grid-template-columns:1fr;height:auto}.stage{height:68vh;order:-1}.side{max-height:none}}
@@ -80,7 +84,8 @@ input[type=range]{width:100%}
 <main class="wrap">
   <aside class="side" id="side"></aside>
   <section class="stage" id="stage">
-    <canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas>
+    <canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="mr" hidden aria-label="MRI slice"></canvas>
+    <div class="mtools" id="mtools" hidden><div class="seg" id="mPlane"><button data-v="ax">Axial</button><button data-v="cor">Coronal</button><button data-v="sag">Sagittal</button></div><label class="spread">Slice <span id="mNum"></span><input type="range" id="mSl" min="0" max="1" value="0"></label></div>
     <div class="views" id="views"><button data-v="lat">Lateral</button><button data-v="med">Medial</button><button data-v="sup">Top</button><button data-v="inf">Bottom</button><button data-v="ant">Front</button><button data-v="post">Back</button></div>
     <div class="tools" id="tools"><div class="seg" id="disp"><button data-v="lh">Left</button><button data-v="rh">Right</button><button data-v="both">Both</button></div>
       <label class="spread">Sylvian spread <input type="range" id="spread" min="0" max="100" value="0"></label></div>
@@ -286,7 +291,7 @@ function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;if(
   showDiff();$('go').onclick=start;T=targets(S.level);tmap={};T.forEach((t,i)=>t.ls.forEach(l=>tmap[l]=i));remap();for(const s of['lh','rh']){S.H[s].seeds=[];S.H[s].lab.fill(-1)}
   $('msg').textContent='Drag to turn, scroll or pinch to zoom. Pick a game, then Start.'}
 // how hard the player is making it, 0..1: drives the colour (and the fire) of the brain on the select screen
-function difficulty(){if(S.brain==='pg')return QDIFF[QZ.tier]+(QZ.type==='find'?.07:0);   // starter quiz: 0.04-0.42, below most 7T games
+function difficulty(){if(S.brain==='pg')return QZ.board==='mri'?.48+.09*(QZ.tier-1)+(QZ.type==='find'?.06:0):QDIFF[QZ.tier]+(QZ.type==='find'?.07:0);   // starter quiz: surface 0.04-0.42, MRI 0.48-0.90 (harder than any surface option)
   const g=S.level==='gyri';   // any gyri game is harder than any lobes game: lobes span 0.05-0.40, gyri 0.50-1
   const P=[[S.run==='test',.2],[S.tol===3,.15],[S.tol!==10,.1],[!S.hints.outline,.15],[S.hemi==='both',.1],[S.mode==='seed',.1]];
   if(g)P.push([!S.hints.lobe,.15],[S.focus==='all',.15]);
@@ -339,8 +344,8 @@ const MW=30,gi=n=>PGN.indexOf(n);
 const QZ={tier:3,type:'name',q:null,answered:false,right:0,total:0,streak:0,best:0,recent:[]};
 const QDIFF=[0,.04,.11,.19,.27,.35];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
-QZ.tier=+store('braingame-pg-tier')||3;QZ.type=store('braingame-pg-type')==='find'?'find':'name';
-const bestKey=()=>'braingame-pg-best-'+QZ.tier+'-'+QZ.type;
+QZ.tier=+store('braingame-pg-tier')||3;QZ.board=store('braingame-pg-board')==='mri'?'mri':'surf';QZ.type=store('braingame-pg-type')==='find'?'find':'name';
+const bestKey=()=>'braingame-pg-best-'+QZ.tier+'-'+QZ.type+(QZ.board==='mri'?'-mri':'');
 const QLOBES=['Frontal','Parietal','Temporal','Occipital','Limbic','Insula'],QLOBES4=QLOBES.slice(0,4);
 // the four classic lobes, as in the 7T game: insula and circular sulcus frontal, parahippocampal temporal,
 // cingulate split between frontal and parietal by distance along the surface to each
@@ -441,24 +446,29 @@ function qzPools(){const T=TIERS[QZ.tier];
 const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCase());
 function setupPG(){S.disp='both';$('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('qType',[['name','Name it'],['find','Find it']],QZ.type)}
   <p class="note">${QZ.type==='name'?'A region lights up; pick its name.':'Click the region you are asked for, on the right side of the brain.'}</p>
+  <h2>Show it on</h2>${seg('qBoard',[['surf','3D surface'],['mri','MRI slices']],QZ.board)}
+  ${QZ.board==='mri'?'<p class="note">Lobes and gyri on the skull-stripped T1, radiological convention (patient\'s right on screen left). Scroll or use the slider to page through slices; switch planes freely. Sulci are not asked here.</p>':''}
   <h2>Level</h2>${seg('qTier',[1,2,3,4,5].map(t=>[String(t),String(t)]),String(QZ.tier))}
   <p class="note"><b>${TIERS[QZ.tier].name}.</b> ${TIERS[QZ.tier].say}</p>
   <div class="startbar"><div class="diff" id="diff"></div><button class="go" id="go">Start</button></div>`;
   bindBrain();
   $('qType').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.type=b.dataset.v;store('braingame-pg-type',QZ.type);setupPG()};
+  $('qBoard').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.board=b.dataset.v;store('braingame-pg-board',QZ.board);setupPG()};
   $('qTier').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.tier=+b.dataset.v;store('braingame-pg-tier',QZ.tier);setupPG()};
   showDiff();$('go').onclick=qzStart;$('msg').textContent='Drag to turn, scroll or pinch to zoom. Pick a game, then Start.'}
-function qzStart(){$('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
+function qzStart(){if(QZ.board==='mri'&&!MV){mrLoad().then(qzStart,err=>{console.error(err);$('msg').textContent='The MRI could not load. Reload the page to try again.'});return}
+  $('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
   if(!BR.pg.H.lh.sul){$('msg').textContent='Finding the sulci…';setTimeout(()=>{sulcInit();lobe4Init();qzNew()},30)}else{lobe4Init();qzNew()}}
 function qzNew(){const T=TIERS[QZ.tier],P=qzPools(),h=Math.random()<.5?'lh':'rh';
-  let r=Math.random(),kind='lobe';for(const k in T.mix){if(r<T.mix[k]){kind=k;break}r-=T.mix[k]}
+  const mix={...T.mix};if(QZ.board==='mri'){delete mix.sul;const z=Object.values(mix).reduce((a,b)=>a+b,0);for(const k in mix)mix[k]/=z}
+  let r=Math.random(),kind='lobe';for(const k in mix){if(r<mix[k]){kind=k;break}r-=mix[k]}
   const pool=P[kind],fresh=pool.filter(x=>!QZ.recent.includes(x.key)),it=rand(fresh.length?fresh:pool);
   const keep=Math.min(12,Math.max(2,Math.floor((P.lobe.length*(T.mix.lobe?1:0)+P.gyr.length+P.sul.length)*.4)));QZ.recent.push(it.key);while(QZ.recent.length>keep)QZ.recent.shift();
   QZ.hue=360*Math.random();QZ.hl=hsl(QZ.hue,.78,.55);   // a new highlight colour every question
   let others=pool.filter(x=>x.key!==it.key);
   if(kind==='gyr'&&(T.near||QZ.tier>=4)){const same=shuffle(others.filter(x=>x.lobe===it.lobe)),rest=shuffle(others.filter(x=>x.lobe!==it.lobe));others=same.slice(0,T.near?T.n-2:2).concat(rest)}else shuffle(others);
   QZ.q={it,h,opts:shuffle([it,...others.slice(0,T.n-1)]),pool};QZ.answered=false;QZ.mark=QZ.type==='name';QZ.hovS=-1;qzShow()}
-function qzShow(){const q=QZ.q,it=q.it;S.disp=it.view==='med'?q.h:'both';dispUI();applySpread(it.spread?1:0,true);fit();view(it.view,q.h);
+function qzShow(){const q=QZ.q,it=q.it;mrMode(QZ.board==='mri');if(QZ.board==='mri')mrFrame();else{S.disp=it.view==='med'?q.h:'both';dispUI();applySpread(it.spread?1:0,true);fit();view(it.view,q.h)}
   const what=it.kind==='sul'&&it.s===S_IHF?'the interhemispheric fissure':'the '+hemiWord(q.h)+' '+lc(it.label);
   $('side').innerHTML=`<h2>${TIERS[QZ.tier].name} · ${QZ.type==='name'?'Name it':'Find it'}</h2>
   <p class="prompt">${QZ.type==='name'?'Which '+({lobe:'lobe',gyr:'gyrus',sul:'sulcus'})[it.kind]+' is highlighted?':'Click '+esc(what)+'.'}</p>
@@ -467,14 +477,15 @@ function qzShow(){const q=QZ.q,it=q.it;S.disp=it.view==='med'?q.h:'both';dispUI(
   <div class="seg"><button id="skip">Skip</button><button id="nx" class="go" style="margin:0" hidden>Next</button></div>
   <p class="note" id="qs"></p><button style="width:100%;margin-top:6px" id="quit">New game</button>`;
   if($('ch'))$('ch').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b||QZ.answered)return;const ok=q.opts[+b.dataset.o].key===it.key;if(!ok)b.classList.add('wrong');qzAnswer(ok)};
-  $('skip').onclick=()=>{QZ.streak=0;qzNew()};$('nx').onclick=qzNew;$('quit').onclick=()=>{applySpread(0,true);S.disp='both';fit();view('lat');setup();colours()};
+  $('skip').onclick=()=>{QZ.streak=0;qzNew()};$('nx').onclick=qzNew;$('quit').onclick=()=>{mrMode(false);applySpread(0,true);S.disp='both';fit();view('lat');setup();colours()};
+  if(QZ.board==='mri')$('msg').textContent=(QZ.type==='find'?'Click it on the slice. ':'Keys 1-'+q.opts.length+' answer. ')+'Scroll to page through slices.';else
   $('msg').textContent=QZ.type==='find'?(it.kind==='sul'?'Hover to see which sulcus you are on, then click it. ':'')+'Drag to turn.':'Keys 1-'+q.opts.length+' answer. Drag to turn.';
   qzScore();colours()}
 function qzScore(){$('qs').textContent=QZ.right+' of '+QZ.total+(QZ.streak>1?' · streak '+QZ.streak:'')+(QZ.best?' · best streak '+QZ.best:'')}
 function qzAnswer(ok,txt){if(QZ.answered)return;QZ.answered=true;QZ.total++;
   if(ok){QZ.right++;QZ.streak++;if(QZ.streak>QZ.best){QZ.best=QZ.streak;store(bestKey(),QZ.best)}}else QZ.streak=0;
   const it=QZ.q.it;$('fb').textContent=ok?'Right: '+it.label+'.':(txt?txt+' ':'')+'It was the '+(it.label==='Insula'?'insula':lc(it.label))+'.';$('fb').className='fb '+(ok?'ok':'no');
-  QZ.mark=true;QZ.hovS=-1;if($('ch'))$('ch').querySelectorAll('button').forEach(b=>{b.disabled=true;if(QZ.q.opts[+b.dataset.o].key===it.key)b.classList.add('right')});
+  QZ.mark=true;QZ.hovS=-1;if(QZ.board==='mri')mrEnsure();if($('ch'))$('ch').querySelectorAll('button').forEach(b=>{b.disabled=true;if(QZ.q.opts[+b.dataset.o].key===it.key)b.classList.add('right')});
   $('skip').hidden=true;$('nx').hidden=false;$('nx').focus();qzScore();colours()}
 function qzFind(hit){const q=QZ.q,it=q.it,{h,v}=hit,g=h.gy[v];if(g===MW){$('msg').textContent='That is the medial cut, not cortex.';return}let ok,what;
   if(it.kind==='sul'){const sv=sulAt(h,v);if(sv<0){$('msg').textContent='Not on a named sulcus there. Hover until one lights up.';return}ok=sv===it.s;what=lc(SN[sv]);if(ok&&it.s===S_IHF){qzAnswer(true);return}}
@@ -493,6 +504,54 @@ function colourPG(){const q=S.stage==='quiz'&&QZ.q,mark=q&&QZ.mark,hl=QZ.hl,hv=h
 addEventListener('keydown',e=>{if(S.stage!=='quiz'||e.target.matches('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(!QZ.answered&&QZ.type==='name'&&/^[1-8]$/.test(e.key)){const b=$('ch')&&$('ch').querySelectorAll('button')[+e.key-1];if(b)b.click()}
   else if(QZ.answered&&(e.key==='Enter'||e.key===' '||e.key==='n'||e.key==='N')){e.preventDefault();qzNew()}});
+// ---- MRI slices (starter brain only): skull-stripped T1 plus a gyral label map, tools/build_pg_mri.py
+let MV=null;const MP={plane:'ax',sl:{ax:0,cor:0,sag:0}};
+async function mrLoad(){$('load').querySelector('b').textContent='Loading the MRI…';$('lt').textContent='2 MB';$('lb').style.width='60%';$('load').hidden=false;
+  try{if(!window.__PGMRI)await addScript('data/pg/mri.js');const o=__PGMRI;MV={nx:o.dims[0],ny:o.dims[1],nz:o.dims[2],img:await inflate(o.img),lab:await inflate(o.lab)}}finally{$('load').hidden=true}}
+const FRONT4=new Set([0,1,2,3,4,5,6,7,8,9,27,28,29,22]);
+// a label-map code -> {h, g (gyrus, cingulate whole), lobe}
+function mrCode(c){if(!c)return null;const g0=(c-1)&63,g=g0===23?22:g0;
+  const lobe=fourLobes()?(g0===23?'Parietal':g0===21?'Temporal':FRONT4.has(g0)?'Frontal':PGL[g0]):PGL[g];return{h:c>64?'rh':'lh',g,lobe}}
+function mrIn(c){const m=mrCode(c),q=QZ.q;if(!m||m.h!==q.h)return false;return q.it.kind==='lobe'?m.lobe===q.it.lobe:q.it.gs.includes(m.g)}
+function mrDims(pl){const{nx,ny,nz}=MV;return pl==='ax'?[nx,ny,nz]:pl==='cor'?[nx,nz,ny]:[ny,nz,nx]}   // width, height, slices
+function mrIdx(pl,s,u,r){const{nx,ny,nz}=MV;const[x,y,z]=pl==='ax'?[u,r,s]:pl==='cor'?[u,s,nz-1-r]:[s,u,nz-1-r];return(z*ny+y)*nx+x}
+// pick a plane and slice that show the target well (random among the good ones)
+function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint32Array(ny),sag:new Uint32Array(nx)},memo=new Map();
+  for(let z=0,i=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,i++){const c=lab[i];if(!c)continue;let k=memo.get(c);if(k===undefined)memo.set(c,k=mrIn(c));if(k){C.ax[z]++;C.cor[y]++;C.sag[x]++}}
+  const mx=p=>Math.max(...C[p]),best=Math.max(mx('ax'),mx('cor'),mx('sag')),pl=rand(['ax','cor','sag'].filter(p=>mx(p)>=.5*best)),m=mx(pl);
+  const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=rand(good);QZ.click=null;mrUI();mrDraw()}
+function mrUI(){const n=mrDims(MP.plane)[2];$('mSl').max=n-1;$('mSl').value=MP.sl[MP.plane];$('mNum').textContent=(MP.sl[MP.plane]+1)+' / '+n;for(const b of $('mPlane').children)b.setAttribute('aria-pressed',b.dataset.v===MP.plane)}
+function mrMode(on){$('mr').hidden=!on;$('mtools').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
+const mrc=$('mr'),mx2=mrc.getContext('2d'),moff=document.createElement('canvas');
+function mrGeom(){const[W,H]=mrDims(MP.plane),cw=mrc.clientWidth,ch=mrc.clientHeight,k=Math.min(cw/W,ch/H)*.9;return{W,H,k,x0:(cw-W*k)/2,y0:(ch-H*k)/2}}
+function mrDraw(){if(!MV||mrc.hidden)return;const d=devicePixelRatio||1,cw=mrc.clientWidth,ch=mrc.clientHeight;if(mrc.width!==Math.round(cw*d)||mrc.height!==Math.round(ch*d)){mrc.width=Math.round(cw*d);mrc.height=Math.round(ch*d)}
+  const{W,H,k,x0,y0}=mrGeom(),pl=MP.plane,s=MP.sl[pl];moff.width=W;moff.height=H;const id=new ImageData(W,H),D=id.data,hl=QZ.hl.map(x=>x*255),mark=QZ.mark&&QZ.q,memo=new Map();
+  for(let r=0;r<H;r++)for(let u=0;u<W;u++){const i=mrIdx(pl,s,u,r),v=MV.img[i],o=4*(r*W+u);let R=v,G=v,B=v;
+    if(mark){const c=MV.lab[i];if(c){let m=memo.get(c);if(m===undefined)memo.set(c,m=mrIn(c));if(m){R=v*.45+hl[0]*.55;G=v*.45+hl[1]*.55;B=v*.45+hl[2]*.55}}}
+    D[o]=R;D[o+1]=G;D[o+2]=B;D[o+3]=255}
+  moff.getContext('2d').putImageData(id,0,0);const g=mx2;g.setTransform(d,0,0,d,0,0);g.fillStyle='#050506';g.fillRect(0,0,cw,ch);g.imageSmoothingEnabled=true;g.drawImage(moff,x0,y0,W*k,H*k);
+  g.fillStyle='rgba(235,235,230,.85)';g.font='600 15px Archivo,system-ui,sans-serif';g.textBaseline='middle';const[a,b]=pl==='sag'?['A','P']:['R','L'];
+  g.textAlign='left';g.fillText(a,x0+6,y0+H*k/2);g.textAlign='right';g.fillText(b,x0+W*k-6,y0+H*k/2);
+  if(QZ.click&&QZ.click.pl===pl&&QZ.click.s===s){const X=x0+(QZ.click.u+.5)*k,Y=y0+(QZ.click.r+.5)*k;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(X-8,Y);g.lineTo(X+8,Y);g.moveTo(X,Y-8);g.lineTo(X,Y+8);g.stroke()}}
+// after an answer: if the target is not on the slice in view, move to its best slice in this plane
+function mrEnsure(){const pl=MP.plane,[W,H,n]=mrDims(pl),memo=new Map(),inn=c=>{if(!c)return false;let m=memo.get(c);if(m===undefined)memo.set(c,m=mrIn(c));return m};
+  const cnt=s=>{let k=0;for(let r=0;r<H;r++)for(let u=0;u<W;u++)if(inn(MV.lab[mrIdx(pl,s,u,r)]))k++;return k};
+  if(cnt(MP.sl[pl])<20){let bs=MP.sl[pl],bc=-1;for(let s=0;s<n;s+=2){const c=cnt(s);if(c>bc){bc=c;bs=s}}MP.sl[pl]=bs;mrUI()}mrDraw()}
+function mrSlice(s){const n=mrDims(MP.plane)[2];MP.sl[MP.plane]=Math.max(0,Math.min(n-1,s));mrUI();mrDraw()}
+mrc.addEventListener('wheel',e=>{e.preventDefault();mrSlice(MP.sl[MP.plane]+(e.deltaY>0?1:-1))},{passive:false});
+$('mSl').oninput=e=>mrSlice(+e.target.value);
+$('mPlane').onclick=e=>{const b=e.target.closest('button');if(!b)return;MP.plane=b.dataset.v;mrUI();mrDraw()};
+new ResizeObserver(mrDraw).observe(mrc);
+mrc.addEventListener('click',e=>{if(S.stage!=='quiz'||QZ.board!=='mri'||QZ.type!=='find'||QZ.answered||!QZ.q)return;const{W,H,k,x0,y0}=mrGeom(),rc=mrc.getBoundingClientRect(),u=Math.floor((e.clientX-rc.left-x0)/k),r=Math.floor((e.clientY-rc.top-y0)/k);
+  if(u<0||r<0||u>=W||r>=H)return;const pl=MP.plane,s=MP.sl[pl],c=MV.lab[mrIdx(pl,s,u,r)];
+  if(!mrCode(c)){$('msg').textContent='That is deep white matter, a nucleus, the cerebellum or outside the brain. Click the gyrus itself.';return}
+  let hit=false;for(let dr=-1;dr<=1&&!hit;dr++)for(let du=-1;du<=1;du++){const uu=u+du,rr=r+dr;if(uu>=0&&rr>=0&&uu<W&&rr<H&&mrIn(MV.lab[mrIdx(pl,s,uu,rr)])){hit=true;break}}   // a voxel's leeway at borders
+  QZ.click={pl,s,u,r};const m=mrCode(c),it=QZ.q.it;
+  if(hit){qzAnswer(true);return}
+  const same=it.kind==='lobe'?m.lobe===it.lobe:it.gs.includes(m.g),own=it.kind==='gyr'&&QZ.q.pool.find(x=>x.gs.includes(m.g));
+  const what=it.kind==='lobe'?(m.lobe==='Insula'?'insula':lc(m.lobe)+' lobe'):own?lc(own.label):lc(PGN[m.g]);
+  qzAnswer(false,same?'Right structure, wrong side (radiological convention: the patient\'s right is on screen left).':'You clicked the '+hemiWord(m.h)+' '+what+'.')});
+addEventListener('keydown',e=>{if(S.stage!=='quiz'||QZ.board!=='mri'||e.target.matches('input,textarea,select'))return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();mrSlice(MP.sl[MP.plane]+(e.key==='ArrowUp'?1:-1))}});
 // switching brains: load the other one the first time it is chosen
 let switching=false;
 async function selectBrain(b){if(switching)return;switching=true;store('braingame-brain',b);const B=BR[b];

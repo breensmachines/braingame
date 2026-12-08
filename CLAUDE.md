@@ -5,7 +5,7 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
 ## Where things stand (Dec 2026)
 
 - `index.html` holds **both tiers** behind one select screen ("Choose your brain"), one difficulty meter and shared controls. It is a self-contained WebGL2 page with no build step.
-  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci).
+  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`).
   - **7T brain** (`S.brain==='edlow'`, "Paint the gyri"): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
   - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
@@ -22,7 +22,7 @@ A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist
 - His **gyral segmentation editor and MPR explorer are private** (separate artifacts, not on GitHub). Never copy editor or explorer code or volumes in here. The game gets only the white surfaces and the exported answer key.
 - He wants non-cortical areas (callosum, deep nuclei, medial cut) excluded from scoring so players aren't unfairly penalised.
 - Erase removes seeds; free painting was judged too much freedom.
-- Difficulty: any Gyri game must rate harder than any Lobes game (lobes 0.05-0.40, gyri 0.50-1.0). The starter quiz spans 0.04-0.42 (`QDIFF` by level, +0.07 for Find it), placeholders for Matt to tune.
+- Difficulty: any Gyri game must rate harder than any Lobes game (lobes 0.05-0.40, gyri 0.50-1.0). The starter quiz on the surface spans 0.04-0.42 (`QDIFF` by level, +0.07 for Find it); on MRI 0.48-0.90 (0.48 + 0.09 per level, +0.06 for Find it), harder than any surface option as Matt asked. Placeholders for Matt to tune.
 
 ## The starter brain quiz (index.html, `setupPG` .. `selectBrain`)
 
@@ -33,6 +33,7 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 - Find it: click the region; sulcus questions light the sulcus under the pointer in the complementary hue (`sulAt` searches 8 rings of neighbours).
 - Sulci (`sulcInit`) are computed in the page on first Start with the playground's algorithm, run in its RAS frame so results match: deep vertices look out along their smoothed normals for the opposite bank, and the gyral pair names the sulcus.
 - Score, streak and best streak (per level and game, localStorage `braingame-pg-best-<level>-<game>`). It runs until New game, like the playground.
+- **MRI slices** (`mrLoad` .. `mrEnsure`): the same questions (lobes and gyri only, no sulci) on the starter brain's skull-stripped T1, one pane with Axial/Coronal/Sagittal, slice slider, wheel and arrow keys, radiological convention (R on screen left; A/P on sagittal). Each question opens on a plane and slice that show the target well (`mrFrame`). Name it tints the target in every slice; Find it takes a click, with one voxel of leeway in plane, and ignores clicks on unlabelled voxels. After an answer it jumps to a slice that shows the target if the current one doesn't.
 - Lobes: Beginner uses the four classic lobes, split as in the 7T game (insula and circular sulcus frontal, parahippocampal temporal, cingulate split frontal/parietal by surface distance; `lobe4Init`, `lobeOf`). Novice uses the playground's six (limbic and insula their own). Higher levels ask no lobe questions.
 
 ## The 7T game (index.html)
@@ -78,6 +79,7 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 | `data/key.js` | answer key: `gyri`, `lobes`, `merge`, per-vertex deflated Int8 labels `lh`/`rh` (-1 unlabelled; 31 callosum; 32 deep grey/ventricle walls) | Matt's editor, "Download answer key" |
 | `data/spread.js` | Sylvian spread, deflated Int16 per vertex xyz /100 mm in page world (x left, y up, z forward) | `tools/build_spread.py` |
 | `data/ao.js` | ambient occlusion, deflated Uint8 per vertex | `tools/build_ao.py` |
+| `data/pg/mri.js` | starter brain MRI: `dims` [nx,ny,nz], `o` LPS mm of voxel 0, deflated `img` (Uint8 skull-stripped T1, brain only, no face) and `lab` (Uint8: 0 none, else 1 + gyrus + 64 if right; cingulate 22 anterior/frontal, 23 posterior/parietal); arrays [z][y][x], 1 mm, x left+, y posterior+, z superior+ | `tools/build_pg_mri.py` |
 | `data/pg/lh.js`, `rh.js` | starter brain: `nv nf lo hi dmax` plus deflated `v` (Uint16 xyz quantised between lo and hi, page world), `f` faces, `d` depth (mm = d/255*dmax), `g` gyral label (key scheme, isthmus merged into cingulate, 30 medial wall), `D` spread (Int16 /100 mm), `ao` | `tools/build_pg.py` |
 
 ## Build scripts (tools/)
@@ -91,10 +93,11 @@ Python 3 with numpy and scipy.
   The playground field is elastic: the frontal operculum lifts 12-33 mm, the temporal operculum drops 15-40 mm, the vertex and medial surface give 2-5 mm, and the occipital lobe and insula barely move.
 - `python3 tools/build_ao.py` bakes AO (160 directions, depth-map visibility, normal offset 1.2 mm; `common.bake_ao`). It uses the unspread surface.
 - `python3 tools/build_pg.py /path/to/brain` exports the starter brain from the playground (surface, depth, cleaned gyral labels, spread field, AO). No MRI volumes are copied.
+- `python3 tools/build_pg_mri.py /path/to/brain` exports the skull-stripped T1 (largest component only, cropped, windowed to 8 bits) and labels each brain voxel from the nearest pial vertex it lies beneath (within 5 mm). Only the skull-stripped series: never the full T1, which shows the face.
 - `tools/edlow_acpc.json`: AC point and AC-PC rotation for native -> aligned mm (`common.native_to_aligned`).
 - `tools/playground.py` reads the playground's surfaces, labels and spread field from a checkout of `breensmachines/brain`. Its gyral label scheme matches the answer key's indices.
 
-All three build scripts reproduce the committed data files exactly.
+All four build scripts reproduce the committed data files exactly.
 
 ## Known rough edges
 
