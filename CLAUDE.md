@@ -1,12 +1,12 @@
 # braingame: notes for Claude
 
-A browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist, teaching-focused). This repo is the game's only home: both datasets, the shared code and the build scripts live here. Keep game work in this repo and its own chat.
+"Brain Game": a browser game for learning gyral and lobar anatomy, by Matt B (neuroradiologist, teaching-focused). This repo is the game's only home: both datasets, the shared code and the build scripts live here. Keep game work in this repo and its own chat.
 
 ## Where things stand (Dec 2026)
 
 - `index.html` holds **both tiers** behind one select screen ("Choose your brain"), one difficulty meter and shared controls. It is a self-contained WebGL2 page with no build step.
   - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`).
-  - **7T brain** (`S.brain==='edlow'`, "Paint the gyri"): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
+  - **7T brain** (`S.brain==='edlow'`): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
   - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
 - **Next planned work**
