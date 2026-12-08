@@ -33,7 +33,7 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 - Find it: click the region; sulcus questions light the sulcus under the pointer in the complementary hue (`sulAt` searches 8 rings of neighbours).
 - Sulci (`sulcInit`) are computed in the page on first Start with the playground's algorithm, run in its RAS frame so results match: deep vertices look out along their smoothed normals for the opposite bank, and the gyral pair names the sulcus.
 - Score, streak and best streak (per level and game, localStorage `braingame-pg-best-<level>-<game>`). It runs until New game, like the playground.
-- Lobes here are the playground's six (frontal, parietal, temporal, occipital, limbic, insula), not the 7T game's four.
+- Lobes: Beginner uses the four classic lobes, split as in the 7T game (insula and circular sulcus frontal, parahippocampal temporal, cingulate split frontal/parietal by surface distance; `lobe4Init`, `lobeOf`). Novice uses the playground's six (limbic and insula their own). Higher levels ask no lobe questions.
 
 ## The 7T game (index.html)
 

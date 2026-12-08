@@ -341,7 +341,18 @@ const QDIFF=[0,.04,.11,.19,.27,.35];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 QZ.tier=+store('braingame-pg-tier')||3;QZ.type=store('braingame-pg-type')==='find'?'find':'name';
 const bestKey=()=>'braingame-pg-best-'+QZ.tier+'-'+QZ.type;
-const QLOBES=['Frontal','Parietal','Temporal','Occipital','Limbic','Insula'];
+const QLOBES=['Frontal','Parietal','Temporal','Occipital','Limbic','Insula'],QLOBES4=QLOBES.slice(0,4);
+// the four classic lobes, as in the 7T game: insula and circular sulcus frontal, parahippocampal temporal,
+// cingulate split between frontal and parietal by distance along the surface to each
+function lobe4Init(){for(const s of['lh','rh']){const h=BR.pg.H[s];if(h.l4)continue;const n=h.nv,gy=h.gy,L=new Uint8Array(n).fill(255),CG=gi('Cingulate gyrus');
+  for(let v=0;v<n;v++){const g=gy[v];if(g===MW||g===CG)continue;const l=PGL[g];L[v]=l==='Insula'?0:l==='Limbic'?2:QLOBES4.indexOf(l)}
+  const d=new Float32Array(n).fill(Infinity),q=new Heap();
+  for(let v=0;v<n;v++)if(gy[v]===CG)for(let j=h.ptr[v];j<h.ptr[v+1];j++){const o=L[h.nb[j]];if(o===0||o===1){d[v]=0;L[v]=o;q.push(0,v);break}}
+  while(q.k.length){const v=q.pop();for(let j=h.ptr[v];j<h.ptr[v+1];j++){const u=h.nb[j];if(gy[u]!==CG)continue;const nd=d[v]+h.len[j];if(nd<d[u]){d[u]=nd;L[u]=L[v];q.push(nd,u)}}}
+  for(let v=0;v<n;v++)if(gy[v]===CG&&L[v]===255)L[v]=0;
+  h.l4=L}}
+const fourLobes=()=>TIERS[QZ.tier].lobes===4;
+const lobeOf=(h,v)=>{if(h.gy[v]===MW)return null;return fourLobes()?QLOBES4[h.l4[v]]:PGL[h.gy[v]]};
 const QPOOL=PGN.map((_,g)=>g).filter(g=>g!==MW&&g!==23&&g!==29);
 const hemiWord=h=>h==='lh'?'left':'right';
 // views chosen the way you'd teach them
@@ -409,8 +420,8 @@ function sulAt(h,v){if(h.sul[v])return h.sul[v]-1;const seen=new Set([v]);let fr
   for(let hop=0;hop<8;hop++){const nx=[];for(const u of fr)for(let j=h.ptr[u];j<h.ptr[u+1];j++){const w=h.nb[j];if(seen.has(w))continue;seen.add(w);if(h.sul[w])return h.sul[w]-1;nx.push(w)}fr=nx}return -1}
 // difficulty levels: what is asked, how finely gyri are split, how many choices
 const TIERS=[null,
-  {name:'Beginner',n:3,mix:{lobe:.65,sul:.35},gyri:null,sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus'],say:'Lobes and the four great fissures. Three choices.'},
-  {name:'Novice',n:4,mix:{lobe:.25,gyr:.45,sul:.3},gyri:'coarse',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula'],say:'Lobes, the main gyri and seven sulci. Four choices.'},
+  {name:'Beginner',n:3,lobes:4,mix:{lobe:.65,sul:.35},gyri:null,sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus'],say:'The four lobes (insula counted as frontal, cingulate split between frontal and parietal) and the four great fissures. Three choices.'},
+  {name:'Novice',n:4,mix:{lobe:.25,gyr:.45,sul:.3},gyri:'coarse',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula'],say:'Six lobes (limbic and insula now their own), the main gyri and seven sulci. Four choices.'},
   {name:'Intermediate',n:5,mix:{gyr:.65,sul:.35},gyri:'binned',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula','Superior frontal sulcus','Inferior frontal sulcus','Precentral sulcus','Postcentral sulcus','Intraparietal sulcus','Superior temporal sulcus'],say:'Every gyrus (IFG and insula kept whole) and thirteen sulci. Five choices.'},
   {name:'Advanced',n:6,mix:{gyr:.65,sul:.35},gyri:'half',sul:null,say:'Every gyrus and sulcus, the IFG and insula sometimes split. Six choices, some from the same lobe.'},
   {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',sul:null,near:true,say:'Every gyrus split into its parts and every sulcus. Eight choices, mostly neighbours.'}];
@@ -424,7 +435,7 @@ function gyriItems(mode){const solo=n=>gyItem(n,[n]),all=QPOOL.map(g=>PGN[g]);
   const split=all.map(solo),binned=all.filter(n=>!BIN_IFG.includes(n)&&!BIN_INS.includes(n)).map(solo).concat([gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),gyItem('Insula',BIN_INS,'lat')]);
   if(mode==='binned')return binned;if(mode==='split')return split;return Math.random()<.5?split:binned}
 function qzPools(){const T=TIERS[QZ.tier];
-  return{lobe:QLOBES.map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula'})),
+  return{lobe:(T.lobes===4?QLOBES4:QLOBES).map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula'})),
     gyr:T.gyri?gyriItems(T.gyri):[],
     sul:SN.map((n,s)=>({kind:'sul',key:'s:'+n,s,label:n,view:SDEF[s][3],spread:s===S_CIRC})).filter(it=>!T.sul||T.sul.includes(it.label))}}
 const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCase());
@@ -438,7 +449,7 @@ function setupPG(){S.disp='both';$('side').innerHTML=`${brainPick()}<h2>Game</h2
   $('qTier').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.tier=+b.dataset.v;store('braingame-pg-tier',QZ.tier);setupPG()};
   showDiff();$('go').onclick=qzStart;$('msg').textContent='Drag to turn, scroll or pinch to zoom. Pick a game, then Start.'}
 function qzStart(){$('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
-  if(!BR.pg.H.lh.sul){$('msg').textContent='Finding the sulci…';setTimeout(()=>{sulcInit();qzNew()},30)}else qzNew()}
+  if(!BR.pg.H.lh.sul){$('msg').textContent='Finding the sulci…';setTimeout(()=>{sulcInit();lobe4Init();qzNew()},30)}else{lobe4Init();qzNew()}}
 function qzNew(){const T=TIERS[QZ.tier],P=qzPools(),h=Math.random()<.5?'lh':'rh';
   let r=Math.random(),kind='lobe';for(const k in T.mix){if(r<T.mix[k]){kind=k;break}r-=T.mix[k]}
   const pool=P[kind],fresh=pool.filter(x=>!QZ.recent.includes(x.key)),it=rand(fresh.length?fresh:pool);
@@ -467,11 +478,11 @@ function qzAnswer(ok,txt){if(QZ.answered)return;QZ.answered=true;QZ.total++;
   $('skip').hidden=true;$('nx').hidden=false;$('nx').focus();qzScore();colours()}
 function qzFind(hit){const q=QZ.q,it=q.it,{h,v}=hit,g=h.gy[v];if(g===MW){$('msg').textContent='That is the medial cut, not cortex.';return}let ok,what;
   if(it.kind==='sul'){const sv=sulAt(h,v);if(sv<0){$('msg').textContent='Not on a named sulcus there. Hover until one lights up.';return}ok=sv===it.s;what=lc(SN[sv]);if(ok&&it.s===S_IHF){qzAnswer(true);return}}
-  else if(it.kind==='lobe'){ok=PGL[g]===it.lobe;what=PGL[g]==='Insula'?'insula':lc(PGL[g])+' lobe'}
+  else if(it.kind==='lobe'){const l=lobeOf(h,v);ok=l===it.lobe;what=l==='Insula'?'insula':lc(l)+' lobe'}
   else{ok=it.gs.includes(g);const own=q.pool.find(x=>x.gs.includes(g));what=own?lc(own.label):lc(PGN[g])}
   const right=ok&&h.s===q.h;qzAnswer(right,right?'':ok?'Right structure, wrong side.':'You clicked the '+hemiWord(h.s)+' '+what+'.')}
 // is vertex v of hemisphere s part of the asked-for region?
-function inQ(h,v){const it=QZ.q.it,g=h.gy[v];if(it.kind==='sul')return h.sul[v]-1===it.s&&(h.s===QZ.q.h||it.s===S_IHF);if(h.s!==QZ.q.h)return false;return it.kind==='lobe'?PGL[g]===it.lobe:it.gs.includes(g)}
+function inQ(h,v){const it=QZ.q.it,g=h.gy[v];if(it.kind==='sul')return h.sul[v]-1===it.s&&(h.s===QZ.q.h||it.s===S_IHF);if(h.s!==QZ.q.h)return false;return it.kind==='lobe'?lobeOf(h,v)===it.lobe:it.gs.includes(g)}
 function colourPG(){const q=S.stage==='quiz'&&QZ.q,mark=q&&QZ.mark,hl=QZ.hl,hv=hsl((QZ.hue+180)%360,.8,.6);
   for(const s of['lh','rh']){const h=S.H[s],C=h.col;
     for(let v=0;v<h.nv;v++){let c=h.gy[v]===MW?DARK:CREAM,k=1-0.45*Math.min(1,Math.max(0,(h.dep[v]-2)/14));
