@@ -341,7 +341,9 @@ function heatRGB(d){for(let i=1;i<HEAT.length;i++)if(d<=HEAT[i][0]){const[a,ca]=
 function showDiff(){const d=difficulty();S.heat=d;const r=RANKS.find(x=>d<x[0])[1],n=Math.max(1,Math.round(d*12)),c=heatRGB(d);
   $('diff').innerHTML=`<span>Difficulty</span><b>${r}</b><div class="meter">${Array.from({length:12},(_,i)=>`<i class="${i<n?'on':''}" style="color:rgb(${heatRGB(i/11)})"></i>`).join('')}</div>`;
   document.documentElement.style.setProperty('--tint',`rgb(${c})`);$('stage').style.setProperty('--heat',d.toFixed(2));$('stage').classList.toggle('hot',d>=.86)}
-function lobby(on){if(document.body.classList.contains('lobby')===on)return;document.body.classList.toggle('lobby',on);if(!on)document.documentElement.style.setProperty('--tint','rgb(90,168,255)');requestAnimationFrame(()=>{if(S.H.lh&&S.H.lh.vao){frame();draw()}})}
+// the select-screen brain starts facing the player (zoom fitted to the side view, the widest, so it never overflows as it turns)
+function faceUser(){if(!S.H.lh||!S.H.lh.vao)return;cam.el=.12;cam.az=Math.PI/2;frame();cam.az=0;draw()}
+function lobby(on){if(document.body.classList.contains('lobby')===on)return;document.body.classList.toggle('lobby',on);if(!on)document.documentElement.style.setProperty('--tint','rgb(90,168,255)');requestAnimationFrame(()=>{if(S.H.lh&&S.H.lh.vao){if(on)faceUser();else{frame();draw()}}})}
 function start(){lobby(false);maybeTour();S.undo=[];S.stage='go';$('stage').classList.remove('hot');view('lat');S.t0=Date.now();if(S.mode==='seed'){S.stage='seed';S.sel=0;S.tool='seed';seedPanel()}else{S.stage='name';S.queue=[];for(const s of shown()){const have=new Set();for(let v=0;v<S.H[s].nv;v++){const t=scored(S.H[s],v);if(t>=0)have.add(t)}for(const t of have)S.queue.push({s,t})}
   S.queue.sort(()=>Math.random()-.5);S.answers=[];S.qi=0;nextName()}colours()}
 function seedPanel(){const sc=S.run==='practice'?score():null;
@@ -600,7 +602,7 @@ let switching=false;
 async function selectBrain(b){if(switching)return;switching=true;store('braingame-brain',b);const B=BR[b];
   try{if(!B.H.lh){got=0;TOTAL=B.mb*1e6;$('lt').textContent='0 MB';$('lb').style.width='0';$('load').querySelector('b').textContent='Loading the '+B.name.toLowerCase()+'…';$('load').hidden=false;
       await(b==='pg'?loadPG():loadEdlow());upload(B.H);$('load').hidden=true}
-    S.brain=b;S.H=B.H;if(B.key)S.key=B.key;S.mapped=null;applySpread(0,true);S.disp='both';fit();view('lat');setup();colours()}
+    S.brain=b;S.H=B.H;if(B.key)S.key=B.key;S.mapped=null;applySpread(0,true);S.disp='both';fit();view('lat');setup();colours();faceUser()}
   catch(err){console.error(err);$('load').hidden=false;$('load').innerHTML='<div><b>The brain could not load.</b>Reload the page to try again.</div>'}
   switching=false}
 // ---- background: a slow neural network whose links carry sparks; tinted by difficulty on the select screen, faint in play
@@ -668,9 +670,10 @@ function camRay(){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az)
   return{e,d:v3.nrm(v3.add(f,v3.add(v3.mul(sx,nx*t*a),v3.mul(u,ny*t))))}}
 let eyT=0;
 function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance.now(),dt=Math.min(.1,(now-(eyT||now))/1000);eyT=now;const{e,d}=camRay(),lim=Math.cos(62*Math.PI/180);
-  for(let k=0;k<2;k++){const c=E.c[k],tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(c,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,c));
-    if(!d||v3.dot(want,E.rest)<lim)want=E.rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
-    E.cur[k]=slerp(E.cur[k],want,1-Math.exp(-dt*(want===E.rest?3:7)))}
+  // yoked: one gaze for both eyes, aimed from the midpoint between them
+  const mid=v3.mul(v3.add(E.c[0],E.c[1]),.5),tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(mid,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,mid));
+  if(!d||v3.dot(want,E.rest)<lim)want=E.rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
+  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===E.rest?3:7)));E.cur[0]=g;E.cur[1]=g.slice()
   const key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
     for(let k=0;k<2;k++){const z=E.cur[k],c=E.c[k],x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
