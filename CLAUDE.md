@@ -59,11 +59,16 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 - Sylvian spread slider: `P + t*D`, normals recomputed.
 - Pinch zoom.
 
-**Select screen**
-- Slow turntable (off under reduced motion) and a difficulty meter (`difficulty`, `RANKS`).
-- Brain tint goes cool, then gold, then red, then charred with shader fire, rim glow, CSS glow and canvas embers from 0.86 ("On fire").
+**Select screen ("lobby", shared by both brains; `body.lobby`, `lobby()`)**
+- Matt wanted it more video-gamey and less plain: always-dark arcade theme, "BRAIN GAME" logo in Russo One (Google Fonts, falls back to Archivo), the menu as a glass panel on the left.
+- Animated background (`#bg`): a slow neural network whose links carry sparks; tinted by difficulty on the select screen, faint and blue in play; still under reduced motion.
+- The preview brain is small and not interactive (it is only a picture of the difficulty and a preview): slow turntable on a glowing pedestal, then rank, a 12-block meter and a pulsing Start in `#hud` (`hud()`, `showDiff`).
+- Difficulty colour (`HEAT`, `heatRGB`, matched in the shader): mint and aqua when chill, then gold, orange, red, then charred with shader fire, rim glow, CSS glow and canvas embers from 0.86 ("On fire"). The same colour drives `--tint` (buttons, headings, logo, network).
+- Globes and optic apparatus from the playground (`data/eyes.js`, `eyesFrame`): two eyes with painted irises that follow the cursor (clamped to 62 degrees from straight ahead), optic nerves whose front segment bends with the eye, and the blended chiasm/tracts mesh. Drawn only on the select screen, untinted. On the 7T brain they are placed by an affine fitted on gyral centroids.
 - No lobe colours or outlines before Start (no spoilers).
 - Sulcal depth shading is always on.
+
+**First-game tips** (`TIPS`, `tour`, `maybeTour`): on the first 3D game (any brain), a spotlight, arrow and note for each of: drag to rotate, the Sylvian spread slider, the Medial view button. Shown once (localStorage `braingame-tips-v1`); the "?" button at the bottom right of the stage replays them. Not shown on the MRI board.
 
 **Submit** asks the player to check every surface and whether they've spread the Sylvian fissure, then score.
 
@@ -80,6 +85,7 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 | `data/key.js` | answer key: `gyri`, `lobes`, `merge`, per-vertex deflated Int8 labels `lh`/`rh` (-1 unlabelled; 31 callosum; 32 deep grey/ventricle walls) | Matt's editor, "Download answer key" |
 | `data/spread.js` | Sylvian spread, deflated Int16 per vertex xyz /100 mm in page world (x left, y up, z forward) | `tools/build_spread.py` |
 | `data/ao.js` | ambient occlusion, deflated Uint8 per vertex | `tools/build_ao.py` |
+| `data/eyes.js` | globes and optic apparatus for both brains (`pg`, `edlow`): centres, radius, rest gaze, free nerve polylines, deflated chiasm/tracts mesh (Int16 /100 mm, page world) | `tools/build_eyes.py` |
 | `data/pg/mri.js` | starter brain MRI: `dims` [nx,ny,nz], `o` LPS mm of voxel 0, deflated `img` (Uint8 skull-stripped T1, brain only, no face) and `lab` (Uint8: 0 none, else 1 + gyrus + 64 if right; cingulate 22 anterior/frontal, 23 posterior/parietal); arrays [z][y][x], 1 mm, x left+, y posterior+, z superior+ | `tools/build_pg_mri.py` |
 | `data/pg/lh.js`, `rh.js` | starter brain: `nv nf lo hi dmax` plus deflated `v` (Uint16 xyz quantised between lo and hi, page world), `f` faces, `d` depth (mm = d/255*dmax), `g` gyral label (key scheme, isthmus merged into cingulate, 30 medial wall), `D` spread (Int16 /100 mm), `ao` | `tools/build_pg.py` |
 
@@ -95,10 +101,11 @@ Python 3 with numpy and scipy.
 - `python3 tools/build_ao.py` bakes AO (160 directions, depth-map visibility, normal offset 1.2 mm; `common.bake_ao`). It uses the unspread surface.
 - `python3 tools/build_pg.py /path/to/brain` exports the starter brain from the playground (surface, depth, cleaned gyral labels, spread field, AO). No MRI volumes are copied.
 - `python3 tools/build_pg_mri.py /path/to/brain` exports the skull-stripped T1 (largest component only, cropped, windowed to 8 bits) and labels each brain voxel from the nearest pial vertex it lies beneath (within 5 mm). Only the skull-stripped series: never the full T1, which shows the face.
+- `python3 tools/build_eyes.py /path/to/brain` exports the playground's globes (EYES), blended optic mesh and free nerve segments (OPT2), for the starter brain directly and for the 7T brain through an affine fitted on gyral centroids of both hemispheres.
 - `tools/edlow_acpc.json`: AC point and AC-PC rotation for native -> aligned mm (`common.native_to_aligned`).
 - `tools/playground.py` reads the playground's surfaces, labels and spread field from a checkout of `breensmachines/brain`. Labels are recomputed with `seed_flood` (a line-for-line port of the playground's `seedFlood` with its `BAKED_SEEDS` and `MW_ADD`), so they match what the playground shows. Its gyral label scheme matches the answer key's indices.
 
-All four build scripts reproduce the committed data files exactly.
+All five build scripts reproduce the committed data files exactly.
 
 ## Known rough edges
 
