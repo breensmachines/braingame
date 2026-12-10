@@ -246,7 +246,7 @@ function mats(){const W=cv.width,H=cv.height,e=[cam.ctr[0]+cam.dist*Math.cos(cam
   const R=new Array(16).fill(0);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)R[j*4+i]+=P[k*4+i]*V[j*4+k];return{VP:R,e}}
 let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(render)}
 const still=matchMedia('(prefers-reduced-motion: reduce)');let lastT=0;
-function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){if(!drag&&!still.matches)cam.az+=dt*0.18;draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
+function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){if(!drag)cam.az+=dt*0.18;draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
 const ec=$('embers'),ex=ec.getContext('2d'),EM=[];
 function embers(dt){const hot=dt>=0&&(S.heat||0)>=.86&&!still.matches,d=devicePixelRatio||1;if(!hot&&!EM.length){if(ec.width)ec.width=0;return}
   const W=ec.clientWidth*d,H=ec.clientHeight*d;if(ec.width!==W||ec.height!==H){ec.width=W;ec.height=H}ex.clearRect(0,0,W,H);dt=Math.max(dt,0.016);
@@ -669,8 +669,8 @@ function camRay(){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az)
 let eyT=0;
 function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance.now(),dt=Math.min(.1,(now-(eyT||now))/1000);eyT=now;const{e,d}=camRay(),lim=Math.cos(62*Math.PI/180);
   for(let k=0;k<2;k++){const c=E.c[k],tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(c,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,c));
-    if(v3.dot(want,E.rest)<lim)want=slerp(E.rest,want,Math.acos(lim)/Math.acos(Math.max(-1,v3.dot(want,E.rest))));
-    E.cur[k]=still.matches?want:slerp(E.cur[k],want,1-Math.exp(-dt*7))}
+    if(!d||v3.dot(want,E.rest)<lim)want=E.rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
+    E.cur[k]=slerp(E.cur[k],want,1-Math.exp(-dt*(want===E.rest?3:7)))}
   const key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
     for(let k=0;k<2;k++){const z=E.cur[k],c=E.c[k],x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];

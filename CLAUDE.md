@@ -62,9 +62,9 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 **Select screen ("lobby", shared by both brains; `body.lobby`, `lobby()`)**
 - Matt wanted it more video-gamey and less plain: always-dark arcade theme, "BRAIN GAME" logo in Russo One (Google Fonts, falls back to Archivo), the menu as a glass panel on the left.
 - Animated background (`#bg`): a slow neural network whose links carry sparks; tinted by difficulty on the select screen, faint and blue in play; still under reduced motion.
-- The preview brain is small and not interactive (it is only a picture of the difficulty and a preview): slow turntable on a glowing pedestal, then rank, a 12-block meter and a pulsing Start in `#hud` (`hud()`, `showDiff`).
+- The preview brain is small and not interactive (it is only a picture of the difficulty and a preview): slow turntable on a glowing pedestal (keeps turning even under reduced motion, at Matt's request), then rank, a 12-block meter and a pulsing Start in `#hud` (`hud()`, `showDiff`).
 - Difficulty colour (`HEAT`, `heatRGB`, matched in the shader): mint and aqua when chill, then gold, orange, red, then charred with shader fire, rim glow, CSS glow and canvas embers from 0.86 ("On fire"). The same colour drives `--tint` (buttons, headings, logo, network).
-- Globes and optic apparatus from the playground (`data/eyes.js`, `eyesFrame`): two eyes with painted irises that follow the cursor (clamped to 62 degrees from straight ahead), optic nerves whose front segment bends with the eye, and the blended chiasm/tracts mesh. Drawn only on the select screen, untinted. On the 7T brain they are placed by an affine fitted on gyral centroids.
+- Globes and optic apparatus from the playground (`data/eyes.js`, `eyesFrame`): two eyes with painted irises that follow the cursor only while it is within 62 degrees of straight ahead (their field of view), drifting back to straight ahead otherwise, optic nerves whose front segment bends with the eye, and the blended chiasm/tracts mesh. Drawn only on the select screen, untinted. On the 7T brain they are placed by an affine fitted on gyral centroids.
 - No lobe colours or outlines before Start (no spoilers).
 - Sulcal depth shading is always on.
 
