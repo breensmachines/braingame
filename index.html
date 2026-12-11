@@ -70,7 +70,7 @@ h2:first-child{margin-top:0}
 .stage::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at 50% 70%,rgba(255,90,20,.35),rgba(120,10,0,.15) 45%,transparent 70%)}
 /* select screen ("lobby"): the menu on the left, a small preview brain on a glowing pedestal, rank and Start below */
 .lobby .stage{background:transparent;border-color:transparent;overflow:visible}
-.lobby .stage #cv{inset:6% 20% 240px 20%;width:60%;height:calc(100% - 240px - 6%);pointer-events:none;cursor:default}
+.lobby .stage #cv{inset:6% 20% 240px 20%;width:60%;height:calc(100% - 240px - 6%);cursor:grab}.lobby .stage #cv:active{cursor:grabbing}
 .lobby .stage .views,.lobby .stage .tools,.lobby .stage .msg,.lobby #tipsBtn{display:none}
 .pedestal{display:none}
 .lobby .pedestal{display:block;position:absolute;left:50%;bottom:205px;width:min(460px,70%);aspect-ratio:4/1;transform:translateX(-50%);pointer-events:none;border-radius:50%;
@@ -88,8 +88,9 @@ h2:first-child{margin-top:0}
 .tour .tip .nav{display:flex;gap:8px;align-items:center}.tour .tip .nav span{flex:1;font-size:12px;color:var(--mut)}.tour .tip .nav button{min-height:34px}
 .tour .arrow{position:fixed;width:54px;height:54px;color:var(--tint);filter:drop-shadow(0 0 8px var(--tint));transition:all .35s cubic-bezier(.2,.8,.2,1);animation:nudge 1s ease-in-out infinite alternate}
 @keyframes nudge{to{translate:var(--nx,0) var(--ny,0)}}
-#tipsBtn{position:absolute;right:10px;bottom:10px;min-height:32px;width:32px;padding:0;border-radius:50%;font-weight:800}
-.stage.hot::before{opacity:1;animation:glow 1.7s ease-in-out infinite alternate}@keyframes glow{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
+#orient{position:absolute;inset:auto 8px 48px auto;width:92px;height:92px;pointer-events:none}.lobby #orient,.stage.mri #orient{display:none}
+#tipsBtn{z-index:3;position:absolute;right:10px;bottom:10px;min-height:32px;width:32px;padding:0;border-radius:50%;font-weight:800}
+.lobby .stage::before{opacity:calc(var(--fire,0)*.55)}.stage.hot::before{opacity:1;animation:glow 1.7s ease-in-out infinite alternate}@keyframes glow{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
 #embers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .note{color:var(--mut);font-size:13px;margin:6px 0}
 .big{font-size:28px;font-weight:800;margin:4px 0}
@@ -123,7 +124,7 @@ input[type=range]{width:100%}
       <label class="spread">Sylvian spread <input type="range" id="spread" min="0" max="100" value="0"></label></div>
     <div class="load" id="load"><div><b>Loading the brain…</b><span id="lt">0 MB</span><div class="bar"><i id="lb"></i></div></div></div>
     <div class="msg" id="msg"></div>
-    <div class="hud" id="hud"></div><button id="tipsBtn" title="Show the tips again" aria-label="Show the tips again">?</button>
+    <div class="hud" id="hud"></div><canvas id="orient" aria-hidden="true" width="92" height="92"></canvas><button id="tipsBtn" title="Show the tips again" aria-label="Show the tips again">?</button>
   </section>
 </main>
 <div class="tour" id="tour" hidden><div class="hole" id="tHole"></div><svg class="arrow" id="tArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="spin" id="tSpin" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M4.5 9a8 8 0 0 1 15 0M19.5 15a8 8 0 0 1-15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19.8 4.8 19.5 9l-4.1-.6M4.2 19.2 4.5 15l4.1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tip" id="tTip" role="dialog" aria-live="polite"></div></div>
@@ -205,8 +206,10 @@ void main(){if(pick==1){o=vec4(vid,1.);return;}vec3 N=normalize(vn),V=normalize(
   vec3 tc=vec3(0.);if(show==1){vec3 c0=vec3(.22,.88,.70),c1=vec3(.30,.75,1.),c2=vec3(1.,.82,.29),c3=vec3(1.,.54,.16),c4=vec3(1.,.23,.16);
     tc=heat<.25?mix(c0,c1,heat/.25):heat<.45?mix(c1,c2,(heat-.25)/.2):heat<.66?mix(c2,c3,(heat-.45)/.21):mix(c3,c4,min(1.,(heat-.66)/.2));col=mix(col,col*tc*1.25,.82);}
   vec3 lit=col*(.16+.22*fl)*mix(.35,1.,ao)+col*.95*df*mix(.5,1.,ao)+.12*sp*ao+rim*.18*ao*vec3(.85,.9,1.);
-  if(show==1){float f=smoothstep(.8,.98,heat);if(f>0.){
+  if(show==1){float sm=smoothstep(.55,.86,heat),f=smoothstep(.84,.98,heat);if(sm>0.){
     float n=fbm(vp*.07+vec3(0.,-tm*1.1,0.)),n2=fbm(vp*.19+vec3(tm*.2,-tm*2.6,0.));
+    float cr=clamp((1.-ao)*2.3-.35+(n2-.5)*1.3,0.,1.)*sm;lit=lit*mix(vec3(1.),vec3(.5,.38,.32),sm*.6*(1.-f))+vec3(1.,.34,.05)*cr*cr*(1.9+.8*sin(tm*2.3+vp.x*.21+vp.y*.17))+vec3(1.,.3,.05)*rim*sm*.3*(1.-f);}
+    if(f>0.){float n=fbm(vp*.07+vec3(0.,-tm*1.1,0.)),n2=fbm(vp*.19+vec3(tm*.2,-tm*2.6,0.));
     float fla=clamp(n*1.5+n2*.8-.95+(1.-ao)*.6,0.,1.);fla=fla*fla*f;float hot=clamp(n2*1.8-.5+fla,0.,1.);
     vec3 fc=mix(vec3(.9,.12,.01),vec3(1.,.85,.35),hot*hot);
     lit=lit*mix(vec3(1.),vec3(.45,.3,.25),f)+fc*fla*2.6+vec3(1.,.32,.04)*rim*f*(.9+.5*sin(tm*6.+vp.y*.15))+vec3(.5,.06,0.)*(1.-ao)*f*(.6+.4*sin(tm*3.+vp.x*.3));}}
@@ -227,30 +230,45 @@ function dispUI(){const one=S.brain==='edlow'&&(S.hemi!=='both'||S.stage==='name
 const cam={az:0,el:0.15,dist:240,ctr:[0,0,0]};
 // side: which hemisphere a lateral or medial view looks at when both are shown (default left)
 function view(v,side){const vis=visible();if(v==='med'&&vis.length>1){S.disp=side||'lh';dispUI();fit();return view(v)}S.lastView=v;const lat=vis.length>1?(side==='rh'?-1:1):vis[0]==='rh'?-1:1;
-  const A={lat:[lat>0?Math.PI/2:-Math.PI/2,0.1],med:[lat>0?-Math.PI/2:Math.PI/2,0.1],sup:[0,1.5],inf:[Math.PI,-1.5],ant:[0,0.1],post:[Math.PI,0.1]}[v];cam.az=A[0];cam.el=A[1];frame();draw()}
+  const A={lat:[lat>0?Math.PI/2:-Math.PI/2,0.1],med:[lat>0?-Math.PI/2:Math.PI/2,0.1],sup:[Math.PI,1.5],inf:[0,-1.5],ant:[0,0.1],post:[Math.PI,0.1]}[v];cam.az=A[0];cam.el=A[1];frame();draw()}
 function fit(){const v=visible(),hs=v.map(s=>S.H[s]);cam.ctr=[0,1,2].map(k=>hs.reduce((a,h)=>a+h.ctr[k],0)/hs.length);
   frame()}
 // zoom so the whole outline in this view fits the canvas with a margin (handles wide desktops and tall phones)
 function frame(){const v=visible(),a=cv.clientWidth/Math.max(1,cv.clientHeight),t=Math.tan(0.35),ce=Math.cos(cam.el),
-    f=[-ce*Math.sin(cam.az),-Math.sin(cam.el),-ce*Math.cos(cam.az)];let up=[0,1,0];if(Math.abs(f[1])>0.99)up=[0,0,-Math.sign(f[1])];
+    f=[-ce*Math.sin(cam.az),-Math.sin(cam.el),-ce*Math.cos(cam.az)];let up=[0,1,0];if(Math.abs(f[1])>0.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}
   let r=[f[1]*up[2]-f[2]*up[1],f[2]*up[0]-f[0]*up[2],f[0]*up[1]-f[1]*up[0]];const rl=Math.hypot(...r);r=r.map(x=>x/rl);const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
   let need=0;for(const s of v){const Q=S.H[s].Q;for(let i=0;i<Q.length;i+=60){const d=[Q[i]-cam.ctr[0],Q[i+1]-cam.ctr[1],Q[i+2]-cam.ctr[2]],
     x=Math.abs(d[0]*r[0]+d[1]*r[1]+d[2]*r[2]),y=Math.abs(d[0]*u[0]+d[1]*u[1]+d[2]*u[2]),z=-(d[0]*f[0]+d[1]*f[1]+d[2]*f[2]);   // z: toward the camera
     need=Math.max(need,x/(t*a)+z,y/t+z)}}
+  const E=S.stage==='setup'&&EY[S.brain];if(E)for(const k of eyeSides(E))for(const o of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const R=E.r*1.5,d=[0,1,2].map(i=>E.c[k][i]+o[i]*R-cam.ctr[i]);   // keep the globes in frame
+    need=Math.max(need,Math.abs(d[0]*r[0]+d[1]*r[1]+d[2]*r[2])/(t*a)-(d[0]*f[0]+d[1]*f[1]+d[2]*f[2]),Math.abs(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/t-(d[0]*f[0]+d[1]*f[1]+d[2]*f[2]))}
   cam.dist=need*1.12}
+// which globes to draw: only the side whose hemisphere is shown (world x > 0 is left)
+function eyeSides(E){const v=visible();return[0,1].filter(k=>v.includes(E.c[k][0]>0?'lh':'rh'))}
 function mats(){const W=cv.width,H=cv.height,e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)];
-  const f=[cam.ctr[0]-e[0],cam.ctr[1]-e[1],cam.ctr[2]-e[2]],fl=Math.hypot(...f);f.forEach((v,i)=>f[i]=v/fl);let up=[0,1,0];if(Math.abs(f[1])>0.99)up=[0,0,-Math.sign(f[1])];
+  const f=[cam.ctr[0]-e[0],cam.ctr[1]-e[1],cam.ctr[2]-e[2]],fl=Math.hypot(...f);f.forEach((v,i)=>f[i]=v/fl);let up=[0,1,0];if(Math.abs(f[1])>0.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}
   const sx=[f[1]*up[2]-f[2]*up[1],f[2]*up[0]-f[0]*up[2],f[0]*up[1]-f[1]*up[0]],sl=Math.hypot(...sx);sx.forEach((v,i)=>sx[i]=v/sl);const u=[sx[1]*f[2]-sx[2]*f[1],sx[2]*f[0]-sx[0]*f[2],sx[0]*f[1]-sx[1]*f[0]];
   const V=[sx[0],u[0],-f[0],0,sx[1],u[1],-f[1],0,sx[2],u[2],-f[2],0,-(sx[0]*e[0]+sx[1]*e[1]+sx[2]*e[2]),-(u[0]*e[0]+u[1]*e[1]+u[2]*e[2]),f[0]*e[0]+f[1]*e[1]+f[2]*e[2],1];
   const t=1/Math.tan(0.35),a=W/H,n=10,fa=2000,P=[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];
   const R=new Array(16).fill(0);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)R[j*4+i]+=P[k*4+i]*V[j*4+k];return{VP:R,e}}
 let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(render)}
 const still=matchMedia('(prefers-reduced-motion: reduce)');let lastT=0;
-function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){if(!drag)cam.az+=dt*0.18;draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
+// select screen: the turntable turns at 0.18 rad/s; a fling adds spin that settles back to that
+let spinV=.18;
+function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){if(!drag){cam.az+=dt*spinV;spinV+=(.18-spinV)*(1-Math.exp(-dt*1.1))}idle(dt);draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
+// idle animations on the select screen every 9-16 s: the Sylvian fissures stretch open, or the eyes bulge
+const IDLE={next:6,a:null,t:0,bulge:0};
+function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;IDLE.next-=dt;
+  if(!IDLE.a&&IDLE.next<=0){IDLE.a=Math.random()<.5&&S.H.lh.D?'spread':'bulge';IDLE.t=0}
+  if(!IDLE.a)return;IDLE.t+=dt;const T=IDLE.a==='spread'?2.4:1.5,u=Math.min(1,IDLE.t/T);
+  if(IDLE.a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
+  else IDLE.bulge=Math.sin(Math.PI*u)*(1+.25*Math.sin(u*Math.PI*6)*(1-u));   // swell with a little wobble
+  if(u>=1){if(IDLE.a==='spread')applySpread(0,true);IDLE.bulge=0;IDLE.a=null;IDLE.next=9+7*Math.random()}}
+function idleStop(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.bulge=0;IDLE.next=6}
 const ec=$('embers'),ex=ec.getContext('2d'),EM=[];
-function embers(dt){const hot=dt>=0&&(S.heat||0)>=.86&&!still.matches,d=devicePixelRatio||1;if(!hot&&!EM.length){if(ec.width)ec.width=0;return}
+function embers(dt){const sm=Math.max(0,Math.min(1,((S.heat||0)-.55)/.31)),hot=dt>=0&&sm>0&&!still.matches,d=devicePixelRatio||1;if(!hot&&!EM.length){if(ec.width)ec.width=0;return}
   const W=ec.clientWidth*d,H=ec.clientHeight*d;if(ec.width!==W||ec.height!==H){ec.width=W;ec.height=H}ex.clearRect(0,0,W,H);dt=Math.max(dt,0.016);
-  if(hot)for(let i=0;i<3;i++)if(Math.random()<.6)EM.push({x:W*(.3+.4*Math.random()),y:H*(.55+.3*Math.random()),vx:(Math.random()-.5)*30*d,vy:-(40+70*Math.random())*d,l:1,r:(1+2*Math.random())*d});
+  if(hot)for(let i=0;i<3;i++)if(Math.random()<.6*sm*sm)EM.push({x:W*(.3+.4*Math.random()),y:H*(.55+.3*Math.random()),vx:(Math.random()-.5)*30*d,vy:-(40+70*Math.random())*d,l:1,r:(1+2*Math.random())*d});
   ex.globalCompositeOperation='lighter';for(let i=EM.length-1;i>=0;i--){const e=EM[i];e.x+=e.vx*dt+Math.sin(e.y*.02)*.6*d;e.y+=e.vy*dt;e.l-=dt*.45;if(e.l<=0){EM.splice(i,1);continue}
     ex.fillStyle=`rgba(255,${Math.round(120+100*e.l)},40,${e.l})`;ex.beginPath();ex.arc(e.x,e.y,e.r,0,7);ex.fill()}}
 requestAnimationFrame(tick);
@@ -258,8 +276,23 @@ function render(){raf=0;if(!prog||!S.H.lh||!S.H.lh.vao)return;const d=devicePixe
   gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
   const m=mats();gl.uniformMatrix4fv(U.VP,false,m.VP);gl.uniform3fv(U.cam,m.e);gl.uniform1i(U.pick,0);gl.uniform1i(U.show,S.stage==='setup'?1:0);gl.uniform1f(U.heat,S.heat||0);gl.uniform1f(U.tm,performance.now()/1000);S.VP=m.VP;
   for(const s of visible()){gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
-  if(S.stage==='setup'){const E=eyesFrame();if(E){gl.uniform1i(U.show,0);for(const o of[E.opt,E.dyn]){gl.bindVertexArray(o.vao);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0)}}}
-  gl.bindVertexArray(null)}
+  if(S.stage==='setup'){const E=eyesFrame();if(E){gl.uniform1i(U.show,0);for(const o of S.brain==='edlow'?[E.dyn]:[E.opt,E.dyn]){gl.bindVertexArray(o.vao);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0)}}}
+  gl.bindVertexArray(null);orient(m)}
+// orientation cube: which way is anterior, superior, left... (world x = left, y = up, z = forward)
+const OC=$('orient'),ox=OC.getContext('2d'),OF=[[[1,0,0],'L'],[[-1,0,0],'R'],[[0,1,0],'S'],[[0,-1,0],'I'],[[0,0,1],'A'],[[0,0,-1],'P']];
+function orient(m){if(S.stage==='setup'||!$('mr').hidden)return;const d=devicePixelRatio||1,Z=92;if(OC.width!==Z*d){OC.width=OC.height=Z*d}ox.setTransform(d,0,0,d,0,0);ox.clearRect(0,0,Z,Z);
+  const e=m.e,f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];if(Math.abs(f[1])>0.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}const rx=v3.nrm(v3.cross(f,up)),uy=v3.cross(rx,f);
+  const tint=(getComputedStyle(document.documentElement).getPropertyValue('--tint')||'').trim()||'#5aa8ff',C=Z/2;
+  // the box, with the anatomical direction that each screen side points to
+  ox.fillStyle='rgba(12,16,36,.72)';ox.strokeStyle=tint;ox.globalAlpha=1;ox.lineWidth=1;ox.beginPath();ox.roundRect(4,4,Z-8,Z-8,10);ox.fill();ox.globalAlpha=.5;ox.stroke();ox.globalAlpha=1;
+  const lab=v=>{let best=null,bv=0;for(const[n,l]of OF){const c=v3.dot(n,v);if(c>bv){bv=c;best=l}}return bv>.45?best:''};
+  ox.font='700 12px Archivo,system-ui,sans-serif';ox.textAlign='center';ox.textBaseline='middle';ox.fillStyle='#eef1ff';
+  for(const[v,x,y]of[[uy,C,13],[v3.mul(uy,-1),C,Z-13],[v3.mul(rx,-1),13,C],[rx,Z-13,C]])ox.fillText(lab(v),x,y);
+  // a small cube turning with the brain, labelled on its faces
+  const P=p=>[C+15*v3.dot(p,rx),C-15*v3.dot(p,uy)];
+  const faces=OF.map(([n,l])=>{const a=n.findIndex(x=>x),s=n[a],b=(a+1)%3,c=(a+2)%3,cs=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([i,j])=>{const p=[0,0,0];p[a]=s;p[b]=i;p[c]=j;return p});return{n,l,cs,dz:-v3.dot(n,f)}}).filter(F=>F.dz>.02).sort((x,y)=>x.dz-y.dz);
+  for(const F of faces){const q=F.cs.map(P);ox.beginPath();ox.moveTo(...q[0]);for(const p of q.slice(1))ox.lineTo(...p);ox.closePath();ox.fillStyle=`rgba(40,50,92,${.6+.35*F.dz})`;ox.fill();ox.strokeStyle=tint;ox.globalAlpha=.4+.5*F.dz;ox.lineWidth=1.2;ox.stroke();
+    ox.globalAlpha=Math.min(1,.2+F.dz);ox.fillStyle=tint;ox.font=`700 ${Math.round(8+5*F.dz)}px Archivo,system-ui,sans-serif`;ox.fillText(F.l,...P(v3.mul(F.n,.62)));ox.globalAlpha=1}}
 function pick(cx,cy){const W=cv.width,H=cv.height,x=Math.round(cx*W/cv.clientWidth),y=H-1-Math.round(cy*H/cv.clientHeight);
   gl.bindTexture(gl.TEXTURE_2D,S.fbT);if(S.fw!==W||S.fh!==H){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindRenderbuffer(gl.RENDERBUFFER,S.fbD);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);S.fw=W;S.fh=H}
   gl.bindFramebuffer(gl.FRAMEBUFFER,S.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,S.fbT,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,S.fbD);
@@ -329,21 +362,24 @@ function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;hud
   showDiff();$('go').onclick=start;T=targets(S.level);tmap={};T.forEach((t,i)=>t.ls.forEach(l=>tmap[l]=i));remap();for(const s of['lh','rh']){S.H[s].seeds=[];S.H[s].lab.fill(-1)}
   $('msg').textContent=''}
 // how hard the player is making it, 0..1: drives the colour (and the fire) of the brain on the select screen
-function difficulty(){if(S.brain==='pg')return QZ.board==='mri'?.48+.09*(QZ.tier-1)+(QZ.type==='find'?.06:0):QDIFF[QZ.tier]+(QZ.type==='find'?.07:0);   // starter quiz: surface 0.04-0.42, MRI 0.48-0.90 (harder than any surface option)
-  const g=S.level==='gyri';   // any gyri game is harder than any lobes game: lobes span 0.05-0.40, gyri 0.50-1
-  const P=[[S.run==='test',.2],[S.tol===3,.15],[S.tol!==10,.1],[!S.hints.outline,.15],[S.hemi==='both',.1],[S.mode==='seed',.1]];
-  if(g)P.push([!S.hints.lobe,.15],[S.focus==='all',.15]);
-  const m=P.reduce((a,[on,w])=>a+(on?w:0),0)/P.reduce((a,[,w])=>a+w,0);return g?.5+.5*m:.05+.35*m}
+function difficulty(){
+  // starter quiz: the level is the obscurity; MRI adds a little for lobes and main gyri, a lot for obscure ones (it depends on the plane)
+  if(S.brain==='pg')return Math.min(1,[0,.04,.12,.22,.32,.4][QZ.tier]+(QZ.board==='mri'?[0,.08,.12,.2,.28,.34][QZ.tier]:0)+(QZ.type==='find'?.04:0));
+  // 7T: seeding is far harder than naming; both hemispheres double the seeding work but only add the side-to-side step to naming
+  const g=S.level==='gyri',both=S.hemi==='both',lone=g&&S.focus!=='all';let d;
+  if(S.mode==='name')d=(g?(lone?.24:.34):.08)+(both?.03:0)+(S.run==='test'?.03:0);
+  else d=(g?(lone?.6:.72):.44)+(both?(g?.14:.12):0)+(S.run==='test'?.04:0)+(S.tol===3?.04:S.tol===10?-.03:0)+(S.hints.outline?0:.03)+(g&&!S.hints.lobe?.04:0);
+  return Math.max(0,Math.min(1,d))}
 const RANKS=[[.2,'Gentle'],[.42,'Fair'],[.66,'Tough'],[.86,'Brutal'],[2,'On fire']];
 // difficulty colour: mint and aqua when chill, then gold, orange, red; fire from 0.86 (the shader's ramp matches)
 const HEAT=[[0,[56,224,180]],[.25,[76,190,255]],[.45,[255,208,74]],[.66,[255,138,42]],[.86,[255,59,42]],[1,[255,90,20]]];
 function heatRGB(d){for(let i=1;i<HEAT.length;i++)if(d<=HEAT[i][0]){const[a,ca]=HEAT[i-1],[b,cb]=HEAT[i],u=(d-a)/(b-a);return ca.map((c,k)=>Math.round(c+(cb[k]-c)*u))}return HEAT[HEAT.length-1][1]}
 function showDiff(){const d=difficulty();S.heat=d;const r=RANKS.find(x=>d<x[0])[1],n=Math.max(1,Math.round(d*12)),c=heatRGB(d);
   $('diff').innerHTML=`<span>Difficulty</span><b>${r}</b><div class="meter">${Array.from({length:12},(_,i)=>`<i class="${i<n?'on':''}" style="color:rgb(${heatRGB(i/11)})"></i>`).join('')}</div>`;
-  document.documentElement.style.setProperty('--tint',`rgb(${c})`);$('stage').style.setProperty('--heat',d.toFixed(2));$('stage').classList.toggle('hot',d>=.86)}
+  document.documentElement.style.setProperty('--tint',`rgb(${c})`);$('stage').style.setProperty('--heat',d.toFixed(2));$('stage').classList.toggle('hot',d>=.86);$('stage').style.setProperty('--fire',Math.max(0,Math.min(1,(d-.55)/.31)).toFixed(2))}
 // the select-screen brain starts facing the player (zoom fitted to the side view, the widest, so it never overflows as it turns)
 function faceUser(){if(!S.H.lh||!S.H.lh.vao)return;cam.el=.12;cam.az=Math.PI/2;frame();cam.az=0;draw()}
-function lobby(on){if(document.body.classList.contains('lobby')===on)return;document.body.classList.toggle('lobby',on);if(!on)document.documentElement.style.setProperty('--tint','rgb(90,168,255)');requestAnimationFrame(()=>{if(S.H.lh&&S.H.lh.vao){if(on)faceUser();else{frame();draw()}}})}
+function lobby(on){if(!on)idleStop();if(document.body.classList.contains('lobby')===on)return;document.body.classList.toggle('lobby',on);if(!on)document.documentElement.style.setProperty('--tint','rgb(90,168,255)');requestAnimationFrame(()=>{if(S.H.lh&&S.H.lh.vao){if(on)faceUser();else{frame();draw()}}})}
 function start(){lobby(false);maybeTour();S.undo=[];S.stage='go';$('stage').classList.remove('hot');view('lat');S.t0=Date.now();if(S.mode==='seed'){S.stage='seed';S.sel=0;S.tool='seed';seedPanel()}else{S.stage='name';S.queue=[];for(const s of shown()){const have=new Set();for(let v=0;v<S.H[s].nv;v++){const t=scored(S.H[s],v);if(t>=0)have.add(t)}for(const t of have)S.queue.push({s,t})}
   S.queue.sort(()=>Math.random()-.5);S.answers=[];S.qi=0;nextName()}colours()}
 function seedPanel(){const sc=S.run==='practice'?score():null;
@@ -387,7 +423,6 @@ const PGN=["Superior frontal gyrus","Middle frontal gyrus","Frontal pole","Prece
 const PGL=[..."FFFFFFFFFFPPPPPTTTTTTLLLOOOIII"].map(c=>({F:'Frontal',P:'Parietal',T:'Temporal',O:'Occipital',L:'Limbic',I:'Insula'})[c]).concat(['Other']);
 const MW=30,gi=n=>PGN.indexOf(n);
 const QZ={tier:3,type:'name',q:null,answered:false,right:0,total:0,streak:0,best:0,recent:[]};
-const QDIFF=[0,.04,.11,.19,.27,.35];
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 QZ.tier=+store('braingame-pg-tier')||3;QZ.board=store('braingame-pg-board')==='mri'?'mri':'surf';QZ.type=store('braingame-pg-type')==='find'?'find':'name';
 const bestKey=()=>'braingame-pg-best-'+QZ.tier+'-'+QZ.type+(QZ.board==='mri'?'-mri':'');
@@ -469,12 +504,22 @@ function sulcInit(){for(const s of['lh','rh']){const G=BR.pg.H[s];if(G.sul)conti
 function sulAt(h,v){if(h.sul[v])return h.sul[v]-1;const seen=new Set([v]);let fr=[v];
   for(let hop=0;hop<8;hop++){const nx=[];for(const u of fr)for(let j=h.ptr[u];j<h.ptr[u+1];j++){const w=h.nb[j];if(seen.has(w))continue;seen.add(w);if(h.sul[w])return h.sul[w]-1;nx.push(w)}fr=nx}return -1}
 // difficulty levels: what is asked, how finely gyri are split, how many choices
+// how obscure each structure is (Matt's grading): 1 beginner, 2 intermediate, 3-4 harder, 5 the split parts. Levels are cumulative.
+const OB_G={1:['Precentral gyrus','Postcentral gyrus','Cingulate gyrus'],
+  2:['Superior frontal gyrus','Middle frontal gyrus','Inferior frontal gyrus','Superior temporal gyrus','Middle temporal gyrus','Inferior temporal gyrus'],
+  3:['Superior parietal lobule','Supramarginal gyrus','Angular gyrus','Precuneus','Paracentral lobule','Cuneus','Lingual gyrus','Insula','Orbital gyri','Gyrus rectus'],
+  4:['Frontal pole','Temporal pole','Fusiform gyrus','Parahippocampal gyrus and uncus','Lateral occipital gyri',"Transverse temporal (Heschl's) gyrus"],
+  5:['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis','Insula, short gyri','Insula, long gyri']};
+const OB_S={1:['Central sulcus','Sylvian fissure','Interhemispheric fissure'],2:['Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus'],
+  3:['Superior frontal sulcus','Inferior frontal sulcus','Precentral sulcus','Postcentral sulcus','Intraparietal sulcus','Superior temporal sulcus','Circular sulcus of insula'],
+  4:['Inferior temporal sulcus','Collateral sulcus','Occipitotemporal sulcus','Olfactory sulcus']};
+const obOf=(M,label)=>{for(const k in M)if(M[k].includes(label))return+k;return 4};
 const TIERS=[null,
-  {name:'Beginner',n:3,lobes:4,mix:{lobe:.65,sul:.35},gyri:null,sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus'],say:'The four lobes (insula counted as frontal, cingulate split between frontal and parietal) and the four great fissures. Three choices.'},
-  {name:'Novice',n:4,mix:{lobe:.25,gyr:.45,sul:.3},gyri:'coarse',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula'],say:'Six lobes (limbic and insula now their own), the main gyri and seven sulci. Four choices.'},
-  {name:'Intermediate',n:5,mix:{gyr:.65,sul:.35},gyri:'binned',sul:['Interhemispheric fissure','Central sulcus','Sylvian fissure','Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus','Circular sulcus of insula','Superior frontal sulcus','Inferior frontal sulcus','Precentral sulcus','Postcentral sulcus','Intraparietal sulcus','Superior temporal sulcus'],say:'Every gyrus (IFG and insula kept whole) and thirteen sulci. Five choices.'},
-  {name:'Advanced',n:6,mix:{gyr:.65,sul:.35},gyri:'half',sul:null,say:'Every gyrus and sulcus, the IFG and insula sometimes split. Six choices, some from the same lobe.'},
-  {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',sul:null,near:true,say:'Every gyrus split into its parts and every sulcus. Eight choices, mostly neighbours.'}];
+  {name:'Beginner',n:3,lobes:4,mix:{lobe:.4,gyr:.3,sul:.3},gyri:'binned',favor:0,say:'The four lobes, the central sulcus, Sylvian and interhemispheric fissures, and the pre- and postcentral and cingulate gyri. Three choices.'},
+  {name:'Novice',n:4,mix:{lobe:.2,gyr:.45,sul:.35},gyri:'binned',favor:.5,say:'Adds six lobes (limbic and insula their own), the frontal and temporal gyri, and the parieto-occipital, calcarine and cingulate sulci. Four choices.'},
+  {name:'Intermediate',n:5,mix:{gyr:.65,sul:.35},gyri:'binned',favor:.5,say:'Adds the parietal and medial gyri, insula and orbitofrontal gyri, and the main lateral sulci. Five choices.'},
+  {name:'Advanced',n:6,mix:{gyr:.65,sul:.35},gyri:'binned',favor:.45,say:'Adds the poles, the basal temporal and occipital gyri, Heschl\u2019s gyrus and the basal sulci. Six choices, some from the same lobe.'},
+  {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',favor:.2,near:true,say:'Everything, with the IFG and insula split into their parts. Eight choices, mostly neighbours.'}];
 const BIN_IFG=['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis'],BIN_INS=['Insula, short gyri','Insula, long gyri'];
 function gyItem(label,names,v){const gs=names.map(gi);return{kind:'gyr',key:'g:'+label,label,gs,lobe:PGL[gs[0]],view:v||QVIEW[names[0]]||'lat',spread:names.some(x=>QSPREAD.has(x))}}
 function gyriItems(mode){const solo=n=>gyItem(n,[n]),all=QPOOL.map(g=>PGN[g]);
@@ -485,9 +530,9 @@ function gyriItems(mode){const solo=n=>gyItem(n,[n]),all=QPOOL.map(g=>PGN[g]);
   const split=all.map(solo),binned=all.filter(n=>!BIN_IFG.includes(n)&&!BIN_INS.includes(n)).map(solo).concat([gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),gyItem('Insula',BIN_INS,'lat')]);
   if(mode==='binned')return binned;if(mode==='split')return split;return Math.random()<.5?split:binned}
 function qzPools(){const T=TIERS[QZ.tier];
-  return{lobe:(T.lobes===4?QLOBES4:QLOBES).map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula'})),
-    gyr:T.gyri?gyriItems(T.gyri):[],
-    sul:SN.map((n,s)=>({kind:'sul',key:'s:'+n,s,label:n,view:SDEF[s][3],spread:s===S_CIRC})).filter(it=>!T.sul||T.sul.includes(it.label))}}
+  return{lobe:(T.lobes===4?QLOBES4:QLOBES).map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula',ob:1})),
+    gyr:gyriItems(T.gyri).map(it=>Object.assign(it,{ob:obOf(OB_G,it.label)})).filter(it=>it.ob<=QZ.tier),
+    sul:SN.map((n,s)=>({kind:'sul',key:'s:'+n,s,label:n,view:SDEF[s][3],spread:s===S_CIRC,ob:obOf(OB_S,n)})).filter(it=>it.ob<=QZ.tier)}}
 const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCase());
 function setupPG(){S.disp='both';hud();$('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('qType',[['name','Name it'],['find','Find it']],QZ.type)}
   <p class="note">${QZ.type==='name'?'A region lights up; pick its name.':'Click the region you are asked for, on the right side of the brain.'}</p>
@@ -502,12 +547,12 @@ function setupPG(){S.disp='both';hud();$('side').innerHTML=`${brainPick()}<h2>Ga
   $('qTier').onclick=e=>{const b=e.target.closest('button');if(!b)return;QZ.tier=+b.dataset.v;store('braingame-pg-tier',QZ.tier);setupPG()};
   showDiff();$('go').onclick=qzStart;$('msg').textContent=''}
 function qzStart(){if(QZ.board==='mri'&&!MV){mrLoad().then(qzStart,err=>{console.error(err);$('msg').textContent='The MRI could not load. Reload the page to try again.'});return}
-  lobby(false);if(QZ.board!=='mri')maybeTour();$('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
+  lobby(false);maybeTour();$('stage').classList.remove('hot');S.stage='quiz';QZ.right=QZ.total=QZ.streak=0;QZ.recent=[];QZ.best=+store(bestKey())||0;S.t0=Date.now();
   if(!BR.pg.H.lh.sul){$('msg').textContent='Finding the sulci…';setTimeout(()=>{sulcInit();lobe4Init();qzNew()},30)}else{lobe4Init();qzNew()}}
 function qzNew(){const T=TIERS[QZ.tier],P=qzPools(),h=Math.random()<.5?'lh':'rh';
   const mix={...T.mix};if(QZ.board==='mri'){delete mix.sul;const z=Object.values(mix).reduce((a,b)=>a+b,0);for(const k in mix)mix[k]/=z}
   let r=Math.random(),kind='lobe';for(const k in mix){if(r<mix[k]){kind=k;break}r-=mix[k]}
-  const pool=P[kind],fresh=pool.filter(x=>!QZ.recent.includes(x.key)),it=rand(fresh.length?fresh:pool);
+  const pool=P[kind],fresh=pool.filter(x=>!QZ.recent.includes(x.key)),nw=fresh.filter(x=>x.ob===QZ.tier),it=nw.length&&Math.random()<T.favor?rand(nw):rand(fresh.length?fresh:pool);   // lean toward what this level adds
   const keep=Math.min(12,Math.max(2,Math.floor((P.lobe.length*(T.mix.lobe?1:0)+P.gyr.length+P.sul.length)*.4)));QZ.recent.push(it.key);while(QZ.recent.length>keep)QZ.recent.shift();
   QZ.hue=360*Math.random();QZ.hl=hsl(QZ.hue,.78,.55);   // a new highlight colour every question
   let others=pool.filter(x=>x.key!==it.key);
@@ -566,7 +611,7 @@ function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint
   const mx=p=>Math.max(...C[p]),best=Math.max(mx('ax'),mx('cor'),mx('sag')),pl=rand(['ax','cor','sag'].filter(p=>mx(p)>=.5*best)),m=mx(pl);
   const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=rand(good);QZ.click=null;mrUI();mrDraw()}
 function mrUI(){const n=mrDims(MP.plane)[2];$('mSl').max=n-1;$('mSl').value=MP.sl[MP.plane];$('mNum').textContent=(MP.sl[MP.plane]+1)+' / '+n;for(const b of $('mPlane').children)b.setAttribute('aria-pressed',b.dataset.v===MP.plane)}
-function mrMode(on){$('mr').hidden=!on;$('tipsBtn').hidden=on;$('mtools').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
+function mrMode(on){$('mr').hidden=!on;$('mtools').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
 const mrc=$('mr'),mx2=mrc.getContext('2d'),moff=document.createElement('canvas');
 function mrGeom(){const[W,H]=mrDims(MP.plane),cw=mrc.clientWidth,ch=mrc.clientHeight,k=Math.min(cw/W,ch/H)*.9;return{W,H,k,x0:(cw-W*k)/2,y0:(ch-H*k)/2}}
 function mrDraw(){if(!MV||mrc.hidden)return;const d=devicePixelRatio||1,cw=mrc.clientWidth,ch=mrc.clientHeight;if(mrc.width!==Math.round(cw*d)||mrc.height!==Math.round(ch*d)){mrc.width=Math.round(cw*d);mrc.height=Math.round(ch*d)}
@@ -605,23 +650,30 @@ async function selectBrain(b){if(switching)return;switching=true;store('braingam
     S.brain=b;S.H=B.H;if(B.key)S.key=B.key;S.mapped=null;applySpread(0,true);S.disp='both';fit();view('lat');setup();colours();faceUser()}
   catch(err){console.error(err);$('load').hidden=false;$('load').innerHTML='<div><b>The brain could not load.</b>Reload the page to try again.</div>'}
   switching=false}
-// ---- background: a slow neural network whose links carry sparks; tinted by difficulty on the select screen, faint in play
-{const bc=$('bg'),bx=bc.getContext('2d'),N=[],SP=[];let W=0,Hh=0,last=0;
-  function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;bc.width=W*d;bc.height=Hh*d;bx.setTransform(d,0,0,d,0,0);
-    const want=Math.round(Math.min(110,W*Hh/14000));while(N.length<want)N.push({x:Math.random()*W,y:Math.random()*Hh,vx:(Math.random()-.5)*10,vy:(Math.random()-.5)*10,r:1+Math.random()*1.8,p:Math.random()*6.28});N.length=want}
+// ---- background: a sparse net of neurons. Each fires now and then (more often the harder the game); the soma flashes and a
+// spike runs down each of its axons; a neuron the spike reaches may fire in turn unless it has just fired (refractory).
+{const bc=$('bg'),bx=bc.getContext('2d');let N=[],SP=[],W=0,Hh=0,last=0;
+  function build(){const n=Math.round(Math.max(14,Math.min(36,W*Hh/42000)));N=[];
+    for(let i=0;i<n;i++){let x,y,k=0;do{x=40+Math.random()*(W-80);y=40+Math.random()*(Hh-80);k++}while(k<30&&N.some(m=>Math.hypot(m.x-x,m.y-y)<Math.min(W,Hh)/7));
+      N.push({x,y,r:3+Math.random()*2,ang:Math.random()*6.28,den:Array.from({length:4+Math.floor(Math.random()*3)},()=>[Math.random()*6.28,14+Math.random()*16]),out:[],glow:0,ref:0})}
+    for(const a of N){const near=N.filter(b=>b!==a).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y)).slice(0,2+Math.floor(Math.random()*2));
+      for(const b of near){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,bend=(Math.random()-.5)*.5;a.out.push({b,cx:mx-dy*bend,cy:my+dx*bend})}}}
+  function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;bc.width=W*d;bc.height=Hh*d;bx.setTransform(d,0,0,d,0,0);build()}
   addEventListener('resize',size);size();
-  function bgTick(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;const lob=document.body.classList.contains('lobby'),calm=still.matches,c=lob?heatRGB(S.heat||0):[90,140,255],k=lob?1:.35;
-    bx.clearRect(0,0,W,Hh);
-    if(!calm)for(const n of N){n.x+=n.vx*dt*k;n.y+=n.vy*dt*k;if(n.x<-20)n.x=W+20;else if(n.x>W+20)n.x=-20;if(n.y<-20)n.y=Hh+20;else if(n.y>Hh+20)n.y=-20}
-    const L=150,L2=L*L;bx.lineWidth=1;
-    for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy;if(d2>L2)continue;
-      bx.strokeStyle=`rgba(${c},${((1-d2/L2)*(lob?.24:.1)).toFixed(3)})`;bx.beginPath();bx.moveTo(a.x,a.y);bx.lineTo(b.x,b.y);bx.stroke();
-      if(!calm&&SP.length<60&&Math.random()<dt*(lob?.06:.015)*(1+3*(S.heat||0)))SP.push({a,b,u:0,v:120+Math.random()*180})}
-    for(const n of N){bx.fillStyle=`rgba(${c},${((lob?.35:.15)+.3*(.5+.5*Math.sin(t/900+n.p))).toFixed(3)})`;bx.beginPath();bx.arc(n.x,n.y,n.r,0,7);bx.fill()}
+  const fire=a=>{if(a.ref>0)return;a.glow=1;a.ref=1.4;for(const o of a.out)SP.push({a,o,u:0,v:190+Math.random()*90})};
+  const qp=(a,o,u)=>{const s=1-u;return[s*s*a.x+2*s*u*o.cx+u*u*o.b.x,s*s*a.y+2*s*u*o.cy+u*u*o.b.y]};
+  function bgTick(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;const lob=document.body.classList.contains('lobby'),calm=still.matches,c=lob?heatRGB(S.heat||0):[90,140,255],al=lob?1:.45;
+    bx.clearRect(0,0,W,Hh);bx.lineCap='round';
+    if(!calm)for(const a of N){a.glow=Math.max(0,a.glow-dt*2.2);a.ref=Math.max(0,a.ref-dt);if(Math.random()<dt*(lob?.05+.14*(S.heat||0):.02))fire(a)}
+    for(const a of N){bx.strokeStyle=`rgba(${c},${(.09*al).toFixed(3)})`;bx.lineWidth=1.2;for(const o of a.out){bx.beginPath();bx.moveTo(a.x,a.y);bx.quadraticCurveTo(o.cx,o.cy,o.b.x,o.b.y);bx.stroke()}   // axons
+      bx.strokeStyle=`rgba(${c},${((.16+.5*a.glow)*al).toFixed(3)})`;bx.lineWidth=1.4;for(const[g,L]of a.den){const ex=a.x+Math.cos(a.ang+g)*L,ey=a.y+Math.sin(a.ang+g)*L;bx.beginPath();bx.moveTo(a.x,a.y);bx.quadraticCurveTo(a.x+Math.cos(a.ang+g+.4)*L*.6,a.y+Math.sin(a.ang+g+.4)*L*.6,ex,ey);bx.stroke()}   // dendrites
+      if(a.glow>0){const R=a.r*5,g=bx.createRadialGradient(a.x,a.y,0,a.x,a.y,R);g.addColorStop(0,`rgba(${c},${(.55*a.glow*al).toFixed(3)})`);g.addColorStop(1,`rgba(${c},0)`);bx.fillStyle=g;bx.beginPath();bx.arc(a.x,a.y,R,0,7);bx.fill()}
+      bx.fillStyle=`rgba(${c},${((.35+.6*a.glow)*al).toFixed(3)})`;bx.beginPath();bx.arc(a.x,a.y,a.r,0,7);bx.fill()}
     bx.globalCompositeOperation='lighter';
-    for(let i=SP.length-1;i>=0;i--){const s=SP[i],dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,len=Math.hypot(dx,dy)||1;s.u+=s.v*dt/len;if(s.u>=1){SP.splice(i,1);continue}
-      const x=s.a.x+dx*s.u,y=s.a.y+dy*s.u,g=bx.createRadialGradient(x,y,0,x,y,8);g.addColorStop(0,`rgba(${c},.95)`);g.addColorStop(1,`rgba(${c},0)`);bx.fillStyle=g;bx.beginPath();bx.arc(x,y,8,0,7);bx.fill()}
-    bx.globalCompositeOperation='source-over';requestAnimationFrame(bgTick)}
+    for(let i=SP.length-1;i>=0;i--){const s=SP[i],L=Math.hypot(s.o.b.x-s.a.x,s.o.b.y-s.a.y)||1;s.u+=s.v*dt/L;
+      if(s.u>=1){SP.splice(i,1);if(Math.random()<.55)fire(s.o.b);continue}   // the spike arrives: the next neuron may fire
+      for(let k=0;k<6;k++){const uu=Math.max(0,s.u-k*.018),[x,y]=qp(s.a,s.o,uu);bx.fillStyle=`rgba(${c},${((k?.35*(1-k/6):.95)*al).toFixed(3)})`;bx.beginPath();bx.arc(x,y,k?2.2:3,0,7);bx.fill()}}
+    bx.globalCompositeOperation='source-over';if(SP.length>80)SP.splice(0,SP.length-80);requestAnimationFrame(bgTick)}
   requestAnimationFrame(bgTick)}
 // ---- globes and optic apparatus on the select-screen brain (from the playground, tools/build_eyes.py); the eyes follow the cursor
 const EY={};let mouse=null;
@@ -666,7 +718,7 @@ async function eyesLoad(){try{if(!window.__EYES)await addScript('data/eyes.js')}
     EY[b]={c:o.c,r:o.r,rest:o.rest,nerve:o.nerve,cur:[o.rest.slice(),o.rest.slice()],opt:mkVAO(P,normals(P,F,1),C,F),dyn:null,key:''}}draw()}
 function camRay(){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)];
   if(!mouse)return{e,d:null};const r=cv.getBoundingClientRect(),nx=((mouse[0]-r.left)/r.width)*2-1,ny=1-((mouse[1]-r.top)/r.height)*2;
-  const f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];if(Math.abs(f[1])>.99)up=[0,0,-Math.sign(f[1])];const sx=v3.nrm(v3.cross(f,up)),u=v3.cross(sx,f),t=Math.tan(.35),a=r.width/Math.max(1,r.height);
+  const f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];if(Math.abs(f[1])>.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}const sx=v3.nrm(v3.cross(f,up)),u=v3.cross(sx,f),t=Math.tan(.35),a=r.width/Math.max(1,r.height);
   return{e,d:v3.nrm(v3.add(f,v3.add(v3.mul(sx,nx*t*a),v3.mul(u,ny*t))))}}
 let eyT=0;
 function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance.now(),dt=Math.min(.1,(now-(eyT||now))/1000);eyT=now;const{e,d}=camRay(),lim=Math.cos(62*Math.PI/180);
@@ -674,26 +726,29 @@ function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance
   const mid=v3.mul(v3.add(E.c[0],E.c[1]),.5),tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(mid,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,mid));
   if(!d||v3.dot(want,E.rest)<lim)want=E.rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
   const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===E.rest?3:7)));E.cur[0]=g;E.cur[1]=g.slice()
-  const key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
+  const sides=eyeSides(E),bul=IDLE.bulge,key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|')+sides.join()+bul.toFixed(3);if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
-    for(let k=0;k<2;k++){const z=E.cur[k],c=E.c[k],x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
-      for(let i=0;i<G.P.length;i+=3){const l=[G.P[i],G.P[i+1],G.P[i+2]],w=v3.add(v3.add(v3.mul(x,l[0]),v3.mul(y,l[1])),v3.mul(z,l[2]));gp.push(...v3.add(c,v3.mul(w,E.r)));gn.push(...w)}
-      push(gp,gn,G.C,G.F);
+    for(const k of sides){const z=E.cur[k],c0=E.c[k],R=E.r*(1+.4*bul),c=v3.add(c0,v3.mul(z,E.r*.55*bul)),x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
+      for(let i=0;i<G.P.length;i+=3){const l=[G.P[i],G.P[i+1],G.P[i+2]],w=v3.add(v3.add(v3.mul(x,l[0]),v3.mul(y,l[1])),v3.mul(z,l[2]));gp.push(...v3.add(c,v3.mul(w,R)));gn.push(...w)}
+      push(gp,gn,G.C,G.F);if(S.brain==='edlow')continue;   // 7T: globes only, no nerves or chiasm
       // the free front of the optic nerve: its insertion rides on the globe, the rest takes up the slack
-      const pts=E.nerve[k].map(p=>p.slice()),ins0=v3.add(c,v3.mul(v3.nrm(v3.sub(pts[0],c)),E.r-.6)),ins=v3.add(c,rotTo(E.rest,z,v3.sub(ins0,c))),dd=v3.sub(ins,ins0);
+      const pts=E.nerve[k].map(p=>p.slice()),ins0=v3.add(c0,v3.mul(v3.nrm(v3.sub(pts[0],c0)),E.r-.6)),ins=v3.add(c,rotTo(E.rest,z,v3.mul(v3.sub(ins0,c0),R/E.r))),dd=v3.sub(ins,ins0);
       const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+v3.len(v3.sub(pts[i],pts[i-1])));const L=s[s.length-1];pts[0]=ins0;
       const Q=pts.map((p,i)=>v3.add(p,v3.mul(dd,Math.pow(1-s[i]/L,2)))),tb=tube(Q,1.9*E.r/12,14);push(tb.P,tb.N,new Array(tb.P.length).fill(0).map((_,i)=>[242,230,196][i%3]),tb.F)}
     const a=[new Float32Array(P),new Float32Array(N),new Uint8Array(C),new Uint32Array(F)];if(!E.dyn)E.dyn=mkVAO(...a,true);else mkUpdate(E.dyn,...a)}
   return E}
 // ---- first-game tips: spotlight, arrow and a short note for each control
-const TIPS=[{el:()=>$('cv'),hole:'brain',t:'Spin it',p:'Drag anywhere on the brain to turn it any way you like. Scroll or pinch to zoom.'},
+const TIPS=[{el:()=>$('cv'),hole:'brain',spin:true,t:'Spin it',p:'Drag anywhere on the brain to turn it any way you like. Scroll or pinch to zoom.'},
   {el:()=>$('spread').closest('label'),t:'Open the Sylvian fissure',p:'Slide to spread the opercula apart and reveal the insula and Heschl’s gyrus.'},
   {el:()=>$('views').querySelector('[data-v=med]'),t:'Jump to a view',p:'These snap to standard views. Medial shows the inner surface of one hemisphere.'}];
-let tourI=-1;
-function tour(i){const tb=$('tour');if(i<0||i>=TIPS.length){tb.hidden=true;tourI=-1;store('braingame-tips-v1','1');return}tourI=i;tb.hidden=false;
+const TIPS_MRI=[{el:()=>$('mPlane'),t:'Check other planes',p:'Switch between axial, coronal and sagittal freely. Many gyri are far easier to pin down in one plane than another, so if a question stumps you, look at it in a second plane.'},
+  {el:()=>$('mSl').closest('label'),t:'Page through slices',p:'Scroll on the image, use the arrow keys or drag this slider to move through the stack.'},
+  {el:()=>$('mr'),hole:'brain',t:'Radiological convention',p:'The patient\u2019s right is on the left of the screen (R and L are marked). On sagittal slices, anterior is on the left.'}];
+let tourI=-1,TL=TIPS,tourKey='braingame-tips-v1';
+function tour(i,list){if(list){TL=list;tourKey=list===TIPS_MRI?'braingame-tips-mri-v1':'braingame-tips-v1'}const TIPS=TL;const tb=$('tour');if(i<0||i>=TIPS.length){tb.hidden=true;tourI=-1;store(tourKey,'1');return}tourI=i;tb.hidden=false;
   const T=TIPS[i],el=T.el(),r=el.getBoundingClientRect();let hb=r;
   if(T.hole==='brain'){const w=Math.min(r.width*.62,r.height*.82*1.35),hh=w/1.35;hb={left:r.left+(r.width-w)/2,top:r.top+(r.height-hh)/2,width:w,height:hh}}
-  const sp=$('tSpin');sp.toggleAttribute('hidden',T.hole!=='brain');if(T.hole==='brain')Object.assign(sp.style,{left:hb.left+hb.width/2-42+'px',top:hb.top+hb.height/2-42+'px'});
+  const sp=$('tSpin');sp.toggleAttribute('hidden',!T.spin);if(T.spin)Object.assign(sp.style,{left:hb.left+hb.width/2-42+'px',top:hb.top+hb.height/2-42+'px'});
   const pad=8,h=$('tHole');Object.assign(h.style,{left:hb.left-pad+'px',top:hb.top-pad+'px',width:hb.width+2*pad+'px',height:hb.height+2*pad+'px',borderRadius:T.hole==='brain'?'50%':'14px'});
   const tp=$('tTip');tp.innerHTML=`<b>${T.t}</b><p>${T.p}</p><div class="nav"><span>${i+1} of ${TIPS.length}</span><button id="tSkip">Skip</button><button id="tNext" aria-pressed="true">${i===TIPS.length-1?'Got it':'Next'}</button></div>`;
   const tw=tp.offsetWidth||300,th=tp.offsetHeight||140,cx=hb.left+hb.width/2,cy=hb.top+hb.height/2,gap=70;
@@ -704,18 +759,21 @@ function tour(i){const tb=$('tour');if(i<0||i>=TIPS.length){tb.hidden=true;tourI
   const ax0=Math.max(x,Math.min(x+tw,cx)),ay0=Math.max(y,Math.min(y+th,cy)),ang=Math.atan2(cy-ay0,cx-ax0),dist=Math.hypot(cx-ax0,cy-ay0),edge=T.hole==='brain'?hb.height/2:Math.max(hb.width,hb.height)/2,s=Math.max(0,Math.min(dist-edge-34,dist*.5));
   const ar=$('tArrow'),mx=ax0+Math.cos(ang)*s,my=ay0+Math.sin(ang)*s;Object.assign(ar.style,{left:mx-27+'px',top:my-27+'px',transform:`rotate(${ang}rad)`});ar.style.setProperty('--nx',Math.cos(ang)*8+'px');ar.style.setProperty('--ny',Math.sin(ang)*8+'px');
   $('tNext').onclick=()=>tour(i+1);$('tSkip').onclick=()=>tour(-1);$('tNext').focus()}
-function maybeTour(){if(store('braingame-tips-v1'))return;setTimeout(()=>{if(S.stage!=='setup'&&$('mr').hidden)tour(0)},500)}
+function maybeTour(){const mri=!$('mr').hidden||QZ.board==='mri'&&S.brain==='pg';if(store(mri?'braingame-tips-mri-v1':'braingame-tips-v1'))return;setTimeout(()=>{if(S.stage==='setup')return;if(!$('mr').hidden)tour(0,TIPS_MRI);else tour(0,TIPS)},600)}
 addEventListener('keydown',e=>{if(tourI<0)return;if(e.key==='Escape'){tour(-1)}else if(e.key==='ArrowRight'){tour(tourI+1)}});
 addEventListener('resize',()=>{if(tourI>=0)tour(tourI)});
-$('tipsBtn').onclick=()=>tour(0);
+$('tipsBtn').onclick=()=>tour(0,$('mr').hidden?TIPS:TIPS_MRI);
 // ---- input
 let drag=null;const PT=new Map();let pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);
-  if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),dist:cam.dist};drag=null;return}drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,moved:false}});
+  if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),dist:cam.dist};drag=null;return}drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,moved:false,lx:e.clientX,lt:performance.now(),v:0};if(S.stage==='setup')idleStop()});
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&PT.size===2){const[a,b]=[...PT.values()];cam.dist=Math.max(60,Math.min(600,pinch.dist*pinch.d/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))));draw()}});
 cv.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);if(PT.size<2)pinch=null;drag=null});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;cam.el=Math.max(-1.5,Math.min(1.5,drag.el+dy*0.008));draw()});
-cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(pinch){if(PT.size<2)pinch=null;drag=null;return}const d=drag;drag=null;if(!d||d.moved||e.button!==0&&e.pointerType==='mouse')return;
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;
+  if(S.stage==='setup'){const now=performance.now(),ddt=Math.max(1,now-drag.lt)/1000,v=-(e.clientX-drag.lx)*0.008/ddt;drag.v=drag.v*.6+v*.4;drag.lx=e.clientX;drag.lt=now}   // select screen: spin only, remember the fling speed
+  else cam.el=Math.max(-1.5,Math.min(1.5,drag.el+dy*0.008));draw()});
+cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(pinch){if(PT.size<2)pinch=null;drag=null;return}const d=drag;drag=null;
+  if(d&&S.stage==='setup'){spinV=performance.now()-d.lt<120?Math.max(-9,Math.min(9,d.v)):.18;return}   // let go mid-swipe: keep the fling; held still: back to the turntableif(!d||d.moved||e.button!==0&&e.pointerType==='mouse')return;
   if(S.stage==='quiz'){if(QZ.type!=='find'||QZ.answered||!QZ.q)return;const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(hit)qzFind(hit);return}
   if(S.stage!=='seed')return;const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(!hit)return;const{h,v}=hit;
   if(scored(h,v)<-1){$('msg').textContent=scored(h,v)===-3?'That is outside the '+S.focus.toLowerCase()+' lobe. Seed a coloured-in gyrus.':'That is not cortex (the medial cut, callosum or deep nuclei). Seed a gyral crown.';return}
@@ -726,7 +784,7 @@ cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(pinch){if(PT.size<
 {let ht=0;cv.addEventListener('pointermove',e=>{if(S.stage!=='quiz'||QZ.type!=='find'||QZ.answered||!QZ.q||QZ.q.it.kind!=='sul'||e.buttons||e.pointerType!=='mouse')return;const t=performance.now();if(t-ht<50)return;ht=t;
   const r=cv.getBoundingClientRect(),p=pick(e.clientX-r.left,e.clientY-r.top),sv=p?sulAt(p.h,p.v):-1,hh=p?p.h.s:null;if(sv!==QZ.hovS||hh!==QZ.hovH){QZ.hovS=sv;QZ.hovH=hh;colours()}});
   cv.addEventListener('pointerleave',()=>{if(S.stage==='quiz'&&QZ.hovS>=0){QZ.hovS=-1;colours()}})}
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(60,Math.min(600,cam.dist*Math.exp(e.deltaY*0.0012)));draw()},{passive:false});
+cv.addEventListener('wheel',e=>{if(S.stage==='setup')return;e.preventDefault();cam.dist=Math.max(60,Math.min(600,cam.dist*Math.exp(e.deltaY*0.0012)));draw()},{passive:false});
 $('views').onclick=e=>{const b=e.target.closest('button');if(b)view(b.dataset.v)};
 $('disp').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.disp=b.dataset.v;dispUI();fit();view(S.disp==='both'&&S.lastView==='med'?'lat':S.lastView||'lat')};
 $('spread').oninput=e=>applySpread(e.target.value/100);

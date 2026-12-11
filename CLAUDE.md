@@ -23,13 +23,25 @@
 - His **gyral segmentation editor and MPR explorer are private** (separate artifacts, not on GitHub). Never copy editor or explorer code or volumes in here. The game gets only the white surfaces and the exported answer key.
 - He wants non-cortical areas (callosum, deep nuclei, medial cut) excluded from scoring so players aren't unfairly penalised.
 - Erase removes seeds; free painting was judged too much freedom.
-- Difficulty: any Gyri game must rate harder than any Lobes game (lobes 0.05-0.40, gyri 0.50-1.0). The starter quiz on the surface spans 0.04-0.42 (`QDIFF` by level, +0.07 for Find it); on MRI 0.48-0.90 (0.48 + 0.09 per level, +0.06 for Find it), harder than any surface option as Matt asked. Placeholders for Matt to tune.
+- Difficulty (`difficulty`), Matt's rules (Dec 2026), on one 0-1 scale (ranks Gentle <0.2, Fair <0.42, Tough <0.66, Brutal <0.86, On fire):
+  - Seed the gyri is much harder than Name it, not a little. 7T Name it: lobes 0.08, gyri of one lobe 0.24, all gyri 0.34. 7T Seed: lobes 0.44, gyri of one lobe 0.60, all gyri 0.72.
+  - Both hemispheres: much harder in Seed (twice the work: +0.12 lobes, +0.14 gyri), only slightly in Name it (+0.03, the side-to-side step).
+  - Seed modifiers: Test +0.04, Tight leeway +0.04 (Loose -0.03), no outlines +0.03, no lobe colours on gyri +0.04. Name it: Test +0.03.
+  - Starter quiz: the level is the obscurity: surface 0.04 / 0.12 / 0.22 / 0.32 / 0.40, Find it +0.04. MRI is moderately harder for lobes and main gyri but much harder for obscure ones (it depends on the plane): +0.08 / 0.12 / 0.20 / 0.28 / 0.34 by level.
+  - Within the same settings gyri still rate above lobes; the old "every gyri game above every lobes game" rule is gone (a hard Seed lobes game can outrank an easy Name gyri game).
+  - All numbers are placeholders for Matt to tune.
 
 ## The starter brain quiz (index.html, `setupPG` .. `selectBrain`)
 
 Ported from the playground's quiz onto this page's renderer; keep it faithful to the playground unless Matt asks otherwise.
 - Each question picks a hemisphere, a kind (lobe / gyrus / sulcus, mixed by `TIERS[t].mix`) and a teaching view (`QVIEW`, `QLVIEW`, `SDEF[k][3]`); insula and Heschl's questions open the Sylvian spread.
-- Levels (`TIERS`): what is asked, how finely gyri are split (`gyriItems`: coarse / binned / half / split), number of choices, same-lobe decoys at 4-5.
+- Levels (`TIERS`) follow Matt's obscurity grading (`OB_G`, `OB_S`), cumulative, each leaning toward what it adds (`favor`); decoys come only from structures the level includes:
+  1 Beginner: four lobes; central sulcus, Sylvian and interhemispheric fissures; pre/postcentral and cingulate gyri. 3 choices.
+  2 Novice: + six lobes; SFG/MFG/IFG, STG/MTG/ITG; parieto-occipital, calcarine and cingulate sulci. 4 choices.
+  3 Intermediate: + parietal and medial gyri (SPL, SMG, angular, precuneus, paracentral, cuneus, lingual), insula, orbital gyri, gyrus rectus; main lateral sulci and circular sulcus. 5 choices.
+  4 Advanced: + frontal and temporal poles, fusiform, parahippocampal, lateral occipital, Heschl's; basal sulci. 6 choices, same-lobe decoys.
+  5 Expert: everything with IFG and insula split into parts. 8 choices, mostly neighbours.
+  Matt graded 1-2 explicitly ("the rest become harder from there"); the 3/4 split is Claude's and his to adjust.
 - Name it: the region lights in a new random hue on the asked hemisphere (both for the interhemispheric fissure), the rest goes grey; keys 1-8 answer, Enter for next.
 - Find it: click the region; sulcus questions light the sulcus under the pointer in the complementary hue (`sulAt` searches 8 rings of neighbours).
 - Sulci (`sulcInit`) are computed in the page on first Start with the playground's algorithm, run in its RAS frame so results match: deep vertices look out along their smoothed normals for the opposite bank, and the gyral pair names the sulcus.
@@ -54,21 +66,23 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 - `eff` lets either neighbouring label count within `S.tol` mm (along the surface) of a key border.
 
 **Views and controls**
-- Lateral/Medial/Top/Bottom/Front/Back; `frame()` zooms to fit the projected outline.
+- Lateral/Medial/Top/Bottom/Front/Back; `frame()` zooms to fit the projected outline. Top and Bottom put anterior at the top of the screen (Matt: the ventral view must not be upside down); when the camera looks straight up or down its up vector follows the orbit (`up` in `mats`/`frame`/`camRay`/`orient`), so dragging through the poles doesn't flip.
 - Left/Right/Both display filter (`visible()`); Medial with both shown switches to one hemisphere so the cut face shows. Name it draws only the hemisphere asked about.
 - Sylvian spread slider: `P + t*D`, normals recomputed.
 - Pinch zoom.
 
 **Select screen ("lobby", shared by both brains; `body.lobby`, `lobby()`)**
 - Matt wanted it more video-gamey and less plain: always-dark arcade theme, "BRAIN GAME" logo in Russo One (Google Fonts, falls back to Archivo), the menu as a glass panel on the left.
-- Animated background (`#bg`): a slow neural network whose links carry sparks; tinted by difficulty on the select screen, faint and blue in play; still under reduced motion.
-- The preview brain is small and not interactive (it is only a picture of the difficulty and a preview): slow turntable on a glowing pedestal that starts facing the player whenever the select screen opens or the brain changes (`faceUser`; zoom fitted to the side view) and keeps turning even under reduced motion, at Matt's request, then rank, a 12-block meter and a pulsing Start in `#hud` (`hud()`, `showDiff`).
-- Difficulty colour (`HEAT`, `heatRGB`, matched in the shader): mint and aqua when chill, then gold, orange, red, then charred with shader fire, rim glow, CSS glow and canvas embers from 0.86 ("On fire"). The same colour drives `--tint` (buttons, headings, logo, network).
-- Globes and optic apparatus from the playground (`data/eyes.js`, `eyesFrame`): two yoked eyes (one shared gaze, aimed from their midpoint) with painted irises that follow the cursor only while it is within 62 degrees of straight ahead (their field of view), drifting back to straight ahead otherwise, optic nerves whose front segment bends with the eye, and the blended chiasm/tracts mesh. Drawn only on the select screen, untinted. On the 7T brain they are placed by an affine fitted on gyral centroids.
+- Animated background (`#bg`): a sparse net of neurons (soma, dendrites, curved axons). Neurons fire at random (more often the harder the game); the soma flashes and a spike runs down each axon; the neuron it reaches may fire in turn unless refractory. Tinted by difficulty on the select screen, faint and blue in play; still under reduced motion.
+- The preview brain is small; the player can grab and fling it (spin only, momentum decays back to the turntable speed, `spinV`). Idle animations every 9-16 s (`idle`): the Sylvian fissures stretch open, or the eyes bulge. Slow turntable on a glowing pedestal that starts facing the player whenever the select screen opens or the brain changes (`faceUser`; zoom fitted to the side view) and keeps turning even under reduced motion, at Matt's request, then rank, a 12-block meter and a pulsing Start in `#hud` (`hud()`, `showDiff`).
+- Difficulty colour (`HEAT`, `heatRGB`, matched in the shader): mint and aqua when chill, then gold, orange, red, smouldering from 0.55 (glowing sulcal cracks, char, a few embers, faint stage glow), then full shader flames, rim glow, CSS glow and embers from 0.86 ("On fire"). The same colour drives `--tint` (buttons, headings, logo, network).
+- Globes and optic apparatus from the playground (`data/eyes.js`, `eyesFrame`): two yoked eyes (one shared gaze, aimed from their midpoint) with painted irises that follow the cursor only while it is within 62 degrees of straight ahead (their field of view), drifting back to straight ahead otherwise, optic nerves whose front segment bends with the eye, and the blended chiasm/tracts mesh. Drawn only on the select screen, untinted, and kept inside the frame (`frame` includes them). Only the eye on a shown hemisphere is drawn (`eyeSides`). On the 7T brain they are placed by an affine fitted on gyral centroids, and only the globes are drawn (no nerves or chiasm: they clipped oddly and dangled with one hemisphere).
 - No lobe colours or outlines before Start (no spoilers).
 - Sulcal depth shading is always on.
 
-**First-game tips** (`TIPS`, `tour`, `maybeTour`): on the first 3D game (any brain), a spotlight, arrow and note for each of: drag to rotate, the Sylvian spread slider, the Medial view button. Shown once (localStorage `braingame-tips-v1`); the "?" button at the bottom right of the stage replays them. Not shown on the MRI board.
+**First-game tips** (`TIPS`, `TIPS_MRI`, `tour`, `maybeTour`): on the first 3D game (any brain), a spotlight, arrow and note for each of: drag to rotate, the Sylvian spread slider, the Medial view button (localStorage `braingame-tips-v1`). On the first MRI game: check other planes (Matt wants this stressed: obscure gyri depend on the plane), page through slices, radiological convention (`braingame-tips-mri-v1`). The "?" button replays the set for the current board.
+
+**Orientation box** (`orient`, `#orient`, bottom right in 3D play): the anatomical direction each screen side points to (A/P/L/R/S/I) plus a small cube turning with the brain.
 
 **Submit** asks the player to check every surface and whether they've spread the Sylvian fissure, then score.
 
