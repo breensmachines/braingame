@@ -5,7 +5,7 @@
 ## Where things stand (Dec 2026)
 
 - `index.html` holds **both tiers** behind one select screen ("Choose your brain"), one difficulty meter and shared controls. It is a self-contained WebGL2 page with no build step.
-  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`).
+  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`); plus **Seed** (`QZ.type==='seed'`, `pgSeed()`), the 7T seed game run on the starter brain.
   - **7T brain** (`S.brain==='edlow'`): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
   - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
@@ -48,6 +48,19 @@ Ported from the playground's quiz onto this page's renderer; keep it faithful to
 - Score, streak and best streak (per level and game, localStorage `braingame-pg-best-<level>-<game>`). It runs until New game, like the playground.
 - **MRI slices, beta** (`mrLoad` .. `mrEnsure`): labelled beta in the UI. The starter brain's labels now come from the seed-flood method, which cleaned up most of the deep white-matter intermingling; Matt decides when to drop the beta label. the same questions (lobes and gyri only, no sulci) on the starter brain's skull-stripped T1, one pane with Axial/Coronal/Sagittal, slice slider, wheel and arrow keys, radiological convention (R on screen left; A/P on sagittal). Each question opens on a plane and slice that show the target well (`mrFrame`). Name it tints the target in every slice; Find it takes a click, with one voxel of leeway in plane, and ignores clicks on unlabelled voxels. After an answer it jumps to a slice that shows the target if the current one doesn't.
 - Lobes: Beginner uses the four classic lobes, split as in the 7T game (insula and circular sulcus frontal, parahippocampal temporal, cingulate split frontal/parietal by surface distance; `lobe4Init`, `lobeOf`). Novice uses the playground's six (limbic and insula their own). Higher levels ask no lobe questions.
+
+## Seed on the starter brain (`pgSeed()`)
+
+The 7T seed game's code runs unchanged on the starter brain: `BR.pg.key` is the starter's seed-flood labels (same label scheme as the answer key), `LOBE` defaults to `KLOBES` (the key's lobe list), and `shown`, `dispUI`, `colours`, `setup` and `difficulty` branch on `pgSeed()`. The setup panel is the 7T one with the starter's Name it / Find it / Seed switch (`qTypeClick`). Rated like the 7T seed game minus 0.04.
+
+## Coins, streaks and multipliers (`COIN`, `award`, `rightAnswer`, `comboHTML`)
+
+Matt asked for a high-dopamine, Candy Crush-style layer.
+- A persistent coin bank in the header (localStorage `braingame-coins`), with a sound toggle (`braingame-mute`; tiny WebAudio blips, no audio files).
+- Every right answer in a quiz (starter Name it / Find it, 3D or MRI, and the 7T Name it) pays (40 + 160 x difficulty) x a streak multiplier: x1, x2 from 3 in a row, x3 from 6, x4 from 10, x5 from 15. Coins burst from the answer and fly along a curve into the bank, which ticks up and bumps as each lands.
+- A badge in the quiz panel shows the multiplier and a bar to the next tier; tier-ups get a "Combo xN!" banner and fanfare, streak milestones (5, 10, 15, 25, 40) a cheer banner (placeholder words for Matt to rename). A wrong answer after a streak of 3+ shows "Streak lost".
+- Seed games pay on the result: score^2 x (400 + 2600 x difficulty) x hemispheres, half in practice, with Great / Amazing / Perfect banners at 70 / 85 / 95%.
+- Reduced motion: no flying coins, the bank just updates and bumps. Nothing is spent yet; coins are only a score.
 
 ## The 7T game (index.html)
 
