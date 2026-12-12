@@ -466,8 +466,8 @@ function results(){S.stage='results';S.check=false;S.blend=0;const sc=score(),me
   <table>${T.map((t,i)=>sc[i]==null?'':`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${swatch(t.col)}"></i> ${esc(t.name)}</td><td class="n">${Math.round(100*sc[i])}%</td></tr>`).join('')}</table>
   <button class="go" id="again">Play again</button>`;
   // pay out: better maps and harder games earn more; practice pays half
-  {const el=document.querySelector('.side .big').getBoundingClientRect(),n=mean*mean*(400+2600*(S.heat||0))*shown().length*(S.run==='practice'?.5:1);setTimeout(()=>{award(n,el.left+el.width/2,el.top+el.height/2);
-    const w=mean>=.95?'Perfect!':mean>=.85?'Amazing!':mean>=.7?'Great!':'';if(w){banner(w,mean>=.85?'hot':'cheer');fanfare(mean>=.95?12:mean>=.85?7:3)}},250)}
+  {const el=document.querySelector('.side .big').getBoundingClientRect(),n=Math.max(0,(mean-.5)/.5)**2*(300+2000*(S.heat||0))*shown().length*(S.run==='practice'?.5:1);if(n>=1)setTimeout(()=>{award(n,el.left+el.width/2,el.top+el.height/2);
+    const w=mean>=.97?'Perfect!':mean>=.9?'Amazing!':mean>=.8?'Great!':'';if(w){banner(w,mean>=.9?'hot':'cheer');fanfare(mean>=.97?12:mean>=.9?7:3)}},250)}
   $('blend').oninput=e=>{S.blend=e.target.value/100;colours()};$('again').onclick=()=>{setup();colours()};$('msg').textContent='Slide to cross-fade from your map to the answer key.';colours()}
 function nextName(){S.answered=null;if(S.qi>=S.queue.length){nameResults();return}S.cur=S.queue[S.qi];dispUI();const h=S.H[S.cur.s];
   // turn the region to face the camera
@@ -673,10 +673,14 @@ function mrIn(c){const m=mrCode(c),q=QZ.q;if(!m||m.h!==q.h)return false;return q
 function mrDims(pl){const{nx,ny,nz}=MV;return pl==='ax'?[nx,ny,nz]:pl==='cor'?[nx,nz,ny]:[ny,nz,nx]}   // width, height, slices
 function mrIdx(pl,s,u,r){const{nx,ny,nz}=MV;const[x,y,z]=pl==='ax'?[u,r,s]:pl==='cor'?[u,s,nz-1-r]:[s,u,nz-1-r];return(z*ny+y)*nx+x}
 // pick a plane and slice that show the target well (random among the good ones)
+// Matt's picks from the private plane picker: key -> {pl:[planes to choose from], sl:{lh:{plane:slice}, rh:{...}}}; anything not listed is picked automatically
+const MR_PICK={};
+const mrKey=it=>it.kind==='lobe'?(fourLobes()?'l4:':'l6:')+it.lobe:it.key;
 function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint32Array(ny),sag:new Uint32Array(nx)},memo=new Map();
   for(let z=0,i=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,i++){const c=lab[i];if(!c)continue;let k=memo.get(c);if(k===undefined)memo.set(c,k=mrIn(c));if(k){C.ax[z]++;C.cor[y]++;C.sag[x]++}}
-  const mx=p=>Math.max(...C[p]),best=Math.max(mx('ax'),mx('cor'),mx('sag')),pl=rand(['ax','cor','sag'].filter(p=>mx(p)>=.5*best)),m=mx(pl);
-  const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=rand(good);QZ.click=null;mrUI();mrDraw()}
+  const pk=MR_PICK[mrKey(QZ.q.it)],pin=pk&&pk.sl&&pk.sl[QZ.q.h]||{};
+  const mx=p=>Math.max(...C[p]),best=Math.max(mx('ax'),mx('cor'),mx('sag')),pl=rand(pk&&pk.pl&&pk.pl.length?pk.pl:['ax','cor','sag'].filter(p=>mx(p)>=.5*best)),m=mx(pl);
+  const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=pin[pl]!=null?pin[pl]:rand(good);QZ.click=null;mrUI();mrDraw()}
 function mrUI(){const n=mrDims(MP.plane)[2];$('mSl').max=n-1;$('mSl').value=MP.sl[MP.plane];$('mNum').textContent=(MP.sl[MP.plane]+1)+' / '+n;for(const b of $('mPlane').children)b.setAttribute('aria-pressed',b.dataset.v===MP.plane)}
 function mrMode(on){$('mr').hidden=!on;$('mtools').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
 const mrc=$('mr'),mx2=mrc.getContext('2d'),moff=document.createElement('canvas');
@@ -837,8 +841,9 @@ addEventListener('resize',()=>{if(tourI>=0)tour(tourI)});
 $('tipsBtn').onclick=()=>tour(0,$('mr').hidden?TIPS:TIPS_MRI);
 // ---- coins: every right answer pays coins x a streak multiplier; they burst out and fly into the bank (top right)
 const COIN={bank:+store('braingame-coins')||0,shown:0,mute:store('braingame-mute')==='1',fly:[],ac:null};COIN.shown=COIN.bank;
-const MULT=s=>s>=15?5:s>=10?4:s>=6?3:s>=3?2:1,NEXT=s=>s>=15?null:s>=10?15:s>=6?10:s>=3?6:3,PREV=s=>s>=15?15:s>=10?10:s>=6?6:s>=3?3:0;
-const CHEERS={5:'On a roll!',10:'Unstoppable!',15:'Galaxy brain!',25:'Legendary!',40:'Neuro-god!'};
+const TIER_AT=[5,10,16,25];   // streak needed for x2, x3, x4, x5
+const MULT=s=>1+TIER_AT.filter(t=>s>=t).length,NEXT=s=>TIER_AT.find(t=>s<t)||null,PREV=s=>[0,...TIER_AT].filter(t=>s>=t).pop();
+const CHEERS={8:'On a roll!',20:'Unstoppable!',30:'Galaxy brain!',50:'Legendary!',75:'Neuro-god!'};
 const fmt=n=>Math.round(n).toLocaleString();
 function bankUI(){$('bankN').textContent=fmt(COIN.shown);$('mute').setAttribute('aria-pressed',String(!COIN.mute));$('mute').title=COIN.mute?'Sound off':'Sound on'}
 function blip(f,dur=.07,type='triangle',vol=.07){if(COIN.mute)return;try{const A=COIN.ac||(COIN.ac=new(window.AudioContext||window.webkitAudioContext)()),o=A.createOscillator(),g=A.createGain(),t=A.currentTime;
@@ -849,7 +854,7 @@ function banner(text,cls){const st=$('stage').getBoundingClientRect(),d=document
 // award n coins, bursting from (x,y)
 function award(n,x,y,note){n=Math.max(1,Math.round(n));COIN.bank+=n;store('braingame-coins',COIN.bank);pop('+'+fmt(n)+(note?' '+note:''),x,y-46,'gain');
   if(still.matches){COIN.shown=COIN.bank;bankUI();$('bank').classList.remove('bump');void $('bank').offsetWidth;$('bank').classList.add('bump');return}
-  const k=Math.min(26,4+Math.round(Math.sqrt(n)*1.6)),each=n/k,t0=performance.now();
+  const k=Math.min(18,3+Math.round(Math.sqrt(n)*1.1)),each=n/k,t0=performance.now();
   for(let i=0;i<k;i++){const el=document.createElement('div');el.className='fxcoin';$('fx').appendChild(el);const a=Math.random()*Math.PI*2,sp=90+Math.random()*170;
     COIN.fly.push({el,x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-140,t0:t0+i*28,burst:.32+Math.random()*.12,each,i,sx:0,sy:0,spin:6+Math.random()*6})}
   if(COIN.fly.length===k)requestAnimationFrame(coinTick)}
@@ -861,10 +866,10 @@ function coinTick(now){const b=$('bankIcon').getBoundingClientRect(),bx=b.left+b
         const bk=$('bank');bk.classList.remove('bump');void bk.offsetWidth;bk.classList.add('bump');blip(880*Math.pow(2,(c.i%12)/12),.06);continue}}
     c.el.style.transform=`translate(${X-11}px,${Y-11}px) scale(${s}) scaleX(${Math.cos(t*c.spin).toFixed(3)})`}
   if(COIN.fly.length)requestAnimationFrame(coinTick)}
-// a right answer in a quiz: coins = (40 + 160 x difficulty) x multiplier; tier-ups and milestones get a banner
-function rightAnswer(streak,x,y){const m=MULT(streak),pm=MULT(streak-1),base=40+160*(S.heat||0);award(base*m,x,y,m>1?'×'+m:'');
+// a right answer in a quiz: coins = (20 + 80 x difficulty) x multiplier; tier-ups and milestones get a banner
+function rightAnswer(streak,x,y){const m=MULT(streak),pm=MULT(streak-1),base=20+80*(S.heat||0);award(base*m,x,y,m>1?'×'+m:'');
   if(m>pm){banner('Combo ×'+m+'!','hot');fanfare(m*2)}else if(CHEERS[streak]){banner(CHEERS[streak],'cheer');fanfare(5)}}
-function wrongAnswer(streak,x,y){if(streak>=3){pop('Streak lost',x,y-46,'lost');blip(150,.25,'sawtooth',.05)}else blip(220,.15,'sawtooth',.035)}
+function wrongAnswer(streak,x,y){if(streak>=5){pop('Streak lost',x,y-46,'lost');blip(150,.25,'sawtooth',.05)}else blip(220,.15,'sawtooth',.035)}
 // the multiplier badge with a bar to the next tier
 function comboHTML(streak){const m=MULT(streak),nx=NEXT(streak),pv=PREV(streak),f=nx?(streak-pv)/(nx-pv):1;
   return`<div class="combo m${m}" id="combo"><b>×${m}</b><div><i><em style="width:${Math.round(100*f)}%"></em></i><span>${streak} in a row${nx?' · ×'+(m+1)+' at '+nx:' · max multiplier'}</span></div></div>`}
