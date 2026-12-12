@@ -84,6 +84,15 @@ Matt asked for a high-dopamine, Candy Crush-style layer.
 - Sylvian spread slider: `P + t*D`, normals recomputed.
 - Pinch zoom.
 
+**Layout: one screen, no page scroll** (Matt, Dec 2026: on tablet Start was below the fold; on phone the questions were below the brain)
+- `body` is a 100dvh flex column: header, `.wrap` grid, one-line credits footer (`<details>`; the summary keeps the Edlow / Martinos Center, MGH credit, "Credits" expands the full citation). Only panels scroll, never the page.
+- `.wrap` grid: desktop and sideways tablets have the panel on the left (`.side`, rows 1-2), the stage (row 1) and, on the select screen, the rank/meter/Start bar `#hud` under the stage (row 2; it is no longer inside the stage).
+- Phones and portrait tablets (`max-width:760px`, or portrait up to 1100px): stacked. Stage on top (takes the spare height), panel below (content height, capped at 50dvh in play and 46dvh on the select screen, scrolls inside), Start docked as a bar at the bottom. View buttons in one row, tools along the bottom of the stage, smaller orientation box.
+- Sideways phones (landscape, height <= 560px): panel 300px on the left, compact header, tools in one row along the bottom.
+- Quiz actions are one row (`.qfoot`: score, New game, Skip/Next). Key numbers on choices are hidden on touch screens (`pointer:coarse`), and touch gets touch wording (`TOUCH`).
+- The stage changes size as the panel below it does, so a ResizeObserver on `#cv` re-runs `frame()` (on the select screen it refits to the side view, as `faceUser` does).
+- MRI on touch: swipe up/down on the image pages slices (8 px per slice; a swipe is not a click).
+
 **Select screen ("lobby", shared by both brains; `body.lobby`, `lobby()`)**
 - Matt wanted it more video-gamey and less plain: always-dark arcade theme, "BRAIN GAME" logo in Russo One (Google Fonts, falls back to Archivo), the menu as a glass panel on the left.
 - Animated background (`#bg`): a sparse net of neurons (soma, dendrites, curved axons). Neurons fire at random (more often the harder the game); the soma flashes and a spike runs down each axon; the neuron it reaches may fire in turn unless refractory. Tinted by difficulty on the select screen, faint and blue in play; still under reduced motion.
