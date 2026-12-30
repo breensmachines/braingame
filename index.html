@@ -674,7 +674,39 @@ function mrDims(pl){const{nx,ny,nz}=MV;return pl==='ax'?[nx,ny,nz]:pl==='cor'?[n
 function mrIdx(pl,s,u,r){const{nx,ny,nz}=MV;const[x,y,z]=pl==='ax'?[u,r,s]:pl==='cor'?[u,s,nz-1-r]:[s,u,nz-1-r];return(z*ny+y)*nx+x}
 // pick a plane and slice that show the target well (random among the good ones)
 // Matt's picks from the private plane picker: key -> {pl:[planes to choose from], sl:{lh:{plane:slice}, rh:{...}}}; anything not listed is picked automatically
-const MR_PICK={};
+const MR_PICK={
+  "l4:Parietal":{"pl":["ax","sag"],"sl":{"lh":{"ax":106,"sag":120}}},
+  "l4:Temporal":{"pl":["cor","sag"],"sl":{"lh":{"cor":91,"sag":123}}},
+  "l4:Occipital":{"pl":["ax","sag"],"sl":{}},
+  "l6:Limbic":{"pl":["sag","ax","cor"],"sl":{"lh":{"sag":75,"ax":79,"cor":90}}},
+  "l6:Occipital":{"pl":["ax","sag"],"sl":{"lh":{"ax":62,"sag":77}}},
+  "g:Precentral gyrus":{"pl":["ax","sag"],"sl":{"lh":{"sag":123}}},
+  "g:Orbital gyri":{"pl":["cor"],"sl":{"lh":{"ax":64,"cor":45}}},
+  "g:Gyrus rectus":{"pl":["cor","ax"],"sl":{"lh":{"cor":41,"ax":59}}},
+  "g:Paracentral lobule":{"pl":["sag","ax"],"sl":{}},
+  "g:Postcentral gyrus":{"pl":["ax","sag"],"sl":{"lh":{"sag":123}}},
+  "g:Superior parietal lobule":{"pl":["ax"],"sl":{}},
+  "g:Supramarginal gyrus":{"pl":["sag"],"sl":{}},
+  "g:Angular gyrus":{"pl":["sag"],"sl":{"lh":{"sag":120}}},
+  "g:Precuneus":{"pl":["sag"],"sl":{"lh":{"sag":75}}},
+  "g:Superior temporal gyrus":{"pl":["cor","sag"],"sl":{}},
+  "g:Transverse temporal (Heschl's) gyrus":{"pl":["sag","ax"],"sl":{"lh":{"sag":109,"ax":75}}},
+  "g:Middle temporal gyrus":{"pl":["sag","cor"],"sl":{"lh":{"sag":127,"cor":83}}},
+  "g:Inferior temporal gyrus":{"pl":["cor","sag"],"sl":{"lh":{"cor":87,"sag":122}}},
+  "g:Temporal pole":{"pl":[],"sl":{"lh":{"cor":50,"sag":98,"ax":47}}},
+  "g:Fusiform gyrus":{"pl":["ax","cor"],"sl":{"lh":{"ax":55,"cor":88}}},
+  "g:Parahippocampal gyrus and uncus":{"pl":["cor"],"sl":{"lh":{"cor":82}}},
+  "g:Cingulate gyrus":{"pl":["sag","ax"],"sl":{"lh":{"sag":75,"ax":81}}},
+  "g:Lateral occipital gyri":{"pl":["sag"],"sl":{"lh":{"ax":60,"sag":108}}},
+  "g:Cuneus":{"pl":["sag"],"sl":{"lh":{"sag":74}}},
+  "g:Lingual gyrus":{"pl":["sag"],"sl":{"lh":{"sag":80}}},
+  "g:Inferior frontal gyrus":{"pl":["cor","sag"],"sl":{"lh":{"cor":59,"sag":122}}},
+  "g:IFG, pars opercularis":{"pl":["sag"],"sl":{"lh":{"sag":116}}},
+  "g:IFG, pars triangularis":{"pl":["sag"],"sl":{"lh":{"sag":122}}},
+  "g:IFG, pars orbitalis":{"pl":["sag"],"sl":{"lh":{"sag":124}}},
+  "g:Insula, short gyri":{"pl":["ax","sag"],"sl":{"lh":{"ax":72,"sag":106}}},
+  "g:Insula, long gyri":{"pl":["sag","ax"],"sl":{"lh":{"sag":109,"ax":71}}}
+};
 const mrKey=it=>it.kind==='lobe'?(fourLobes()?'l4:':'l6:')+it.lobe:it.key;
 function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint32Array(ny),sag:new Uint32Array(nx)},memo=new Map();
   for(let z=0,i=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,i++){const c=lab[i];if(!c)continue;let k=memo.get(c);if(k===undefined)memo.set(c,k=mrIn(c));if(k){C.ax[z]++;C.cor[y]++;C.sag[x]++}}
