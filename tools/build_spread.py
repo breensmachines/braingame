@@ -19,6 +19,7 @@ for s in ('lh', 'rh'):
     X = np.stack([-a[:, 2], -a[:, 1], -a[:, 0]], 1)                  # Edlow in RAS mm
     L = key[s]
     P, _, gy, D = load_playground(s, brain)
+    gy = np.where(gy == 31, 20, gy)                                   # the playground's fusiform parts -> the key's single fusiform
     labs = [g for g in range(30) if (L == g).sum() > 300 and (gy == g).sum() > 300]
     A1 = np.c_[np.array([X[L == g].mean(0) for g in labs]), np.ones(len(labs))]
     Bc = np.array([P[gy == g].mean(0) for g in labs])

@@ -235,7 +235,7 @@ async function loadPG(){const B=BR.pg;for(const s of['lh','rh']){const t=await f
   const q=new Uint16Array((await inflate(o.v)).buffer),F=new Uint32Array((await inflate(o.f)).buffer),d8=await inflate(o.d),gy=await inflate(o.g),ao=await inflate(o.ao),Di=new Int16Array((await inflate(o.D)).buffer);
   const P=new Float32Array(nv*3);for(let i=0;i<nv*3;i++){const k=i%3;P[i]=o.lo[k]+q[i]/65535*(o.hi[k]-o.lo[k])}
   const dep=new Float32Array(nv);for(let i=0;i<nv;i++)dep[i]=d8[i]/255*o.dmax;const D=new Float32Array(Di.length);for(let i=0;i<D.length;i++)D[i]=Di[i]/100;
-  B.H[s]=Object.assign(mesh(s,P,F,dep,ao,D),{gy});B.key[s]=new Int8Array(gy)}}   // the seed-flood labels double as the starter brain's answer key
+  B.H[s]=Object.assign(mesh(s,P,F,dep,ao,D),{gy});B.key[s]=new Int8Array(gy).map(g=>g===31?20:g)}}   // the seed-flood labels double as the starter brain's answer key (fusiform whole, as in the key scheme, where 31 is non-cortical)
 function mesh(s,P,F,dep,ao,D){const nv=P.length/3;
   const deg=new Uint32Array(nv+1);for(let i=0;i<F.length;i++)deg[F[i]+1]+=2;for(let i=0;i<nv;i++)deg[i+1]+=deg[i];
   const nb=new Uint32Array(deg[nv]),fill=deg.slice(0,nv);for(let t3=0;t3<F.length;t3+=3){const a=F[t3],b=F[t3+1],c=F[t3+2];nb[fill[a]++]=b;nb[fill[a]++]=c;nb[fill[b]++]=c;nb[fill[b]++]=a;nb[fill[c]++]=a;nb[fill[c]++]=b}
@@ -486,8 +486,8 @@ function nameResults(){S.stage='setup';S.cur=null;dispUI();const r=S.answers.fil
 // ---- starter brain quiz (from the brain playground): name the highlighted lobe, gyrus or sulcus, or find it
 const PGN=["Superior frontal gyrus","Middle frontal gyrus","Frontal pole","Precentral gyrus","IFG, pars opercularis","IFG, pars triangularis","IFG, pars orbitalis","Orbital gyri","Gyrus rectus","Paracentral lobule",
   "Postcentral gyrus","Superior parietal lobule","Supramarginal gyrus","Angular gyrus","Precuneus","Superior temporal gyrus","Transverse temporal (Heschl's) gyrus","Middle temporal gyrus","Inferior temporal gyrus","Temporal pole",
-  "Fusiform gyrus","Parahippocampal gyrus and uncus","Cingulate gyrus","Isthmus of cingulate","Lateral occipital gyri","Cuneus","Lingual gyrus","Insula, short gyri","Insula, long gyri","Circular sulcus of insula","Medial wall (non-cortical cut)"];
-const PGL=[..."FFFFFFFFFFPPPPPTTTTTTLLLOOOIII"].map(c=>({F:'Frontal',P:'Parietal',T:'Temporal',O:'Occipital',L:'Limbic',I:'Insula'})[c]).concat(['Other']);
+  "Fusiform gyrus, temporal part","Parahippocampal gyrus and uncus","Cingulate gyrus","Isthmus of cingulate","Lateral occipital gyri","Cuneus","Lingual gyrus","Insula, short gyri","Insula, long gyri","Circular sulcus of insula","Medial wall (non-cortical cut)","Fusiform gyrus, occipital part"];   // 31: the fusiform split as in the playground
+const PGL=[..."FFFFFFFFFFPPPPPTTTTTTLLLOOOIII"].map(c=>({F:'Frontal',P:'Parietal',T:'Temporal',O:'Occipital',L:'Limbic',I:'Insula'})[c]).concat(['Other','Occipital']);
 const MW=30,gi=n=>PGN.indexOf(n);
 const QZ={tier:3,type:'name',q:null,answered:false,right:0,total:0,streak:0,best:0,recent:[]};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
@@ -511,7 +511,7 @@ const hemiWord=h=>h==='lh'?'left':'right';
 const QVIEW={'Superior frontal gyrus':'sup','Middle frontal gyrus':'lat','Frontal pole':'ant','Precentral gyrus':'lat','IFG, pars opercularis':'lat','IFG, pars triangularis':'lat',
   'IFG, pars orbitalis':'lat','Orbital gyri':'inf','Gyrus rectus':'inf','Paracentral lobule':'med','Postcentral gyrus':'lat','Superior parietal lobule':'sup','Supramarginal gyrus':'lat',
   'Angular gyrus':'lat','Precuneus':'med','Superior temporal gyrus':'lat',"Transverse temporal (Heschl's) gyrus":'lat','Middle temporal gyrus':'lat','Inferior temporal gyrus':'lat',
-  'Temporal pole':'inf','Fusiform gyrus':'inf','Parahippocampal gyrus and uncus':'med','Cingulate gyrus':'med','Lateral occipital gyri':'lat',
+  'Temporal pole':'inf','Fusiform gyrus, temporal part':'inf','Fusiform gyrus, occipital part':'inf','Parahippocampal gyrus and uncus':'med','Cingulate gyrus':'med','Lateral occipital gyri':'lat',
   'Cuneus':'med','Lingual gyrus':'med','Insula, short gyri':'lat','Insula, long gyri':'lat'};
 const QLVIEW={Frontal:'lat',Parietal:'lat',Temporal:'lat',Occipital:'post',Limbic:'med',Insula:'lat'};
 const QSPREAD=new Set(["Transverse temporal (Heschl's) gyrus",'Insula, short gyri','Insula, long gyri']);   // need the Sylvian fissure opened
@@ -531,8 +531,8 @@ const SDEF=[
   ['Intraparietal sulcus',['Superior parietal lobule'],['Supramarginal gyrus','Angular gyrus'],'lat'],
   ['Superior temporal sulcus',['Superior temporal gyrus'],['Middle temporal gyrus'],'lat'],
   ['Inferior temporal sulcus',['Middle temporal gyrus'],['Inferior temporal gyrus'],'lat'],
-  ['Collateral sulcus',['Fusiform gyrus'],['Parahippocampal gyrus and uncus','Lingual gyrus'],'inf'],
-  ['Occipitotemporal sulcus',['Inferior temporal gyrus'],['Fusiform gyrus'],'inf'],
+  ['Collateral sulcus',['Fusiform gyrus, temporal part','Fusiform gyrus, occipital part'],['Parahippocampal gyrus and uncus','Lingual gyrus'],'inf'],
+  ['Occipitotemporal sulcus',['Inferior temporal gyrus','Lateral occipital gyri'],['Fusiform gyrus, temporal part','Fusiform gyrus, occipital part'],'inf'],
   ['Olfactory sulcus',['Gyrus rectus'],['Orbital gyri'],'inf'],
   ['Circular sulcus of insula',null,null,'lat'],
   ['Interhemispheric fissure',null,null,'sup']];
@@ -576,7 +576,7 @@ const OB_G={1:['Precentral gyrus','Postcentral gyrus','Cingulate gyrus'],
   2:['Superior frontal gyrus','Middle frontal gyrus','Inferior frontal gyrus','Superior temporal gyrus','Middle temporal gyrus','Inferior temporal gyrus'],
   3:['Superior parietal lobule','Supramarginal gyrus','Angular gyrus','Precuneus','Paracentral lobule','Cuneus','Lingual gyrus','Insula','Orbital gyri','Gyrus rectus'],
   4:['Frontal pole','Temporal pole','Fusiform gyrus','Parahippocampal gyrus and uncus','Lateral occipital gyri',"Transverse temporal (Heschl's) gyrus"],
-  5:['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis','Insula, short gyri','Insula, long gyri']};
+  5:['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis','Insula, short gyri','Insula, long gyri','Fusiform gyrus, temporal part','Fusiform gyrus, occipital part']};
 const OB_S={1:['Central sulcus','Sylvian fissure','Interhemispheric fissure'],2:['Parieto-occipital sulcus','Calcarine sulcus','Cingulate sulcus'],
   3:['Superior frontal sulcus','Inferior frontal sulcus','Precentral sulcus','Postcentral sulcus','Intraparietal sulcus','Superior temporal sulcus','Circular sulcus of insula'],
   4:['Inferior temporal sulcus','Collateral sulcus','Occipitotemporal sulcus','Olfactory sulcus']};
@@ -586,15 +586,15 @@ const TIERS=[null,
   {name:'Novice',n:4,mix:{lobe:.2,gyr:.45,sul:.35},gyri:'binned',favor:.5,say:'Adds six lobes (limbic and insula their own), the frontal and temporal gyri, and the parieto-occipital, calcarine and cingulate sulci. Four choices.'},
   {name:'Intermediate',n:5,mix:{gyr:.65,sul:.35},gyri:'binned',favor:.5,say:'Adds the parietal and medial gyri, insula and orbitofrontal gyri, and the main lateral sulci. Five choices.'},
   {name:'Advanced',n:6,mix:{gyr:.65,sul:.35},gyri:'binned',favor:.45,say:'Adds the poles, the basal temporal and occipital gyri, Heschl\u2019s gyrus and the basal sulci. Six choices, some from the same lobe.'},
-  {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',favor:.2,near:true,say:'Everything, with the IFG and insula split into their parts. Eight choices, mostly neighbours.'}];
-const BIN_IFG=['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis'],BIN_INS=['Insula, short gyri','Insula, long gyri'];
+  {name:'Expert',n:8,mix:{gyr:.65,sul:.35},gyri:'split',favor:.2,near:true,say:'Everything, with the IFG, insula and fusiform split into their parts. Eight choices, mostly neighbours.'}];
+const BIN_IFG=['IFG, pars opercularis','IFG, pars triangularis','IFG, pars orbitalis'],BIN_INS=['Insula, short gyri','Insula, long gyri'],BIN_FUS=['Fusiform gyrus, temporal part','Fusiform gyrus, occipital part'];
 function gyItem(label,names,v){const gs=names.map(gi);return{kind:'gyr',key:'g:'+label,label,gs,lobe:PGL[gs[0]],view:v||QVIEW[names[0]]||'lat',spread:names.some(x=>QSPREAD.has(x))}}
 function gyriItems(mode){const solo=n=>gyItem(n,[n]),all=QPOOL.map(g=>PGN[g]);
   if(mode==='coarse')return[solo('Superior frontal gyrus'),solo('Middle frontal gyrus'),gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),solo('Precentral gyrus'),solo('Postcentral gyrus'),
     solo('Superior parietal lobule'),solo('Supramarginal gyrus'),solo('Angular gyrus'),solo('Precuneus'),gyItem('Superior temporal gyrus',['Superior temporal gyrus',"Transverse temporal (Heschl's) gyrus"],'lat'),
-    solo('Middle temporal gyrus'),solo('Inferior temporal gyrus'),solo('Fusiform gyrus'),solo('Parahippocampal gyrus and uncus'),solo('Cingulate gyrus'),solo('Lateral occipital gyri'),
+    solo('Middle temporal gyrus'),solo('Inferior temporal gyrus'),gyItem('Fusiform gyrus',BIN_FUS,'inf'),solo('Parahippocampal gyrus and uncus'),solo('Cingulate gyrus'),solo('Lateral occipital gyri'),
     solo('Cuneus'),solo('Lingual gyrus'),gyItem('Insula',BIN_INS,'lat'),gyItem('Orbitofrontal gyri',['Orbital gyri','Gyrus rectus'],'inf')];
-  const split=all.map(solo),binned=all.filter(n=>!BIN_IFG.includes(n)&&!BIN_INS.includes(n)).map(solo).concat([gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),gyItem('Insula',BIN_INS,'lat')]);
+  const split=all.map(solo),binned=all.filter(n=>!BIN_IFG.includes(n)&&!BIN_INS.includes(n)&&!BIN_FUS.includes(n)).map(solo).concat([gyItem('Inferior frontal gyrus',BIN_IFG,'lat'),gyItem('Insula',BIN_INS,'lat'),gyItem('Fusiform gyrus',BIN_FUS,'inf')]);
   if(mode==='binned')return binned;if(mode==='split')return split;return Math.random()<.5?split:binned}
 function qzPools(){const T=TIERS[QZ.tier];
   return{lobe:(T.lobes===4?QLOBES4:QLOBES).map(l=>({kind:'lobe',key:'l:'+l,label:l==='Insula'?'Insula':l+' lobe',lobe:l,view:QLVIEW[l],spread:l==='Insula',ob:1})),
