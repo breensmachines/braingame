@@ -81,6 +81,10 @@ def seed_flood(side, html, draft, F, dep, depth_max, pos):
                 if lab[w] == 255: lab[w] = lab[u]; nx.append(w)
         fr = nx
     split_parts(side, html, lab, off, lst, b)
+    m = re.search(r'const BAKED_CORR=(\{.*?\});', html)           # saved corrections, applied on top of the flood
+    if m:
+        for st, ln, g in json.loads(m.group(1)).get(side, []):
+            for i in range(st, min(st + ln, n)): lab[i] = g
     return np.array(lab, dtype=int)
 
 
