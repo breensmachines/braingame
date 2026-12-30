@@ -710,7 +710,11 @@ const MR_PICK={
   "l6:Occipital":{"pl":["ax","sag"],"sl":{"lh":{"ax":62,"sag":77}}},
   "g:Fusiform gyrus, occipital part":{"pl":["cor"],"sl":{"lh":{"cor":145}}},
   "g:Fusiform gyrus, temporal part":{"pl":["cor"],"sl":{"lh":{"cor":113}}},
-  "g:Middle frontal gyrus":{"pl":["cor","ax"],"sl":{"lh":{"cor":56,"ax":108}}}
+  "g:Middle frontal gyrus":{"pl":["cor","ax"],"sl":{"lh":{"ax":108,"cor":56}}},
+  "g:Cingulate gyrus, posterior part":{"pl":["ax","sag"],"sl":{"lh":{"ax":80,"sag":77}}},
+  "g:Paracentral lobule, posterior part":{"pl":["sag","ax"],"sl":{"lh":{"sag":76,"ax":116}}},
+  "g:Paracentral lobule, anterior part":{"pl":["sag","ax"],"sl":{"lh":{"sag":75,"ax":125}}},
+  "g:Cingulate gyrus, anterior part":{"pl":["ax","sag"],"sl":{"lh":{"ax":80,"sag":75}}}
 };
 const mrKey=it=>it.kind==='lobe'?(fourLobes()?'l4:':'l6:')+it.lobe:it.key;
 function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint32Array(ny),sag:new Uint32Array(nx)},memo=new Map();
