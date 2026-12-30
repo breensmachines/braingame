@@ -80,7 +80,33 @@ def seed_flood(side, html, draft, F, dep, depth_max, pos):
                 w = lst[e]
                 if lab[w] == 255: lab[w] = lab[u]; nx.append(w)
         fr = nx
+    split_parts(side, html, lab, off, lst, b)
     return np.array(lab, dtype=int)
+
+
+def split_parts(side, html, lab, off, lst, b):
+    """The playground's splitParts: anterior/posterior parts of the cingulate gyrus and paracentral lobule, split by a coronal plane
+    through the medial end of the central sulcus (median y of precentral vertices touching postcentral within 15, else 30, mm of the
+    hemisphere's medial edge). Anterior-part labels behind the plane become posterior parts."""
+    names = [g[0] for g in json.loads(re.search(r'const GYD=(\{.*?\});\n', html).group(1))['gyri']]
+    if 'Cingulate gyrus, posterior part' not in names: return
+    ix = names.index
+    CA, CP, PA, PP = ix('Cingulate gyrus, anterior part'), ix('Cingulate gyrus, posterior part'), ix('Paracentral lobule, anterior part'), ix('Paracentral lobule, posterior part')
+    PRE, POST = ix('Precentral gyrus'), ix('Postcentral gyrus')
+    n = len(lab); xs = b[:, 0]; med = xs.max() if side == 'lh' else xs.min()
+    ys = []
+    for tol in (15, 30):
+        ys = []
+        for u in range(n):
+            if lab[u] != PRE or abs(xs[u] - med) > tol: continue
+            if any(lab[lst[e]] == POST for e in range(off[u], off[u + 1])): ys.append(b[u, 1])
+        if len(ys) >= 5: break
+    if not ys: return
+    ys.sort(); yc = ys[len(ys) // 2]
+    for i in range(n):
+        if b[i, 1] >= yc: continue
+        if lab[i] == CA: lab[i] = CP
+        elif lab[i] == PA: lab[i] = PP
 
 
 def gyrus_names(brain_repo):

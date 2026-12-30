@@ -24,7 +24,7 @@ for s in ('lh', 'rh'):
     nv, nf = len(P), len(F)
     b = base64.b64decode(re.search(r'"([^"]+)"', open(os.path.join(brain, 'data', f'{s}.js')).read()).group(1))
     dep = np.frombuffer(b, np.uint8, nv, nv * 6 + nf * 12)
-    gy = np.where(gy == 23, 22, gy).astype(np.uint8)                  # isthmus -> cingulate, as the playground does
+    gy = np.where(gy == 23, 32, gy).astype(np.uint8)                  # isthmus -> posterior cingulate, as the playground does
     W = np.stack([-P[:, 0], P[:, 2], P[:, 1]], 1)                     # RAS -> page world (x left, y up, z forward)
     DW = np.stack([-D[:, 0], D[:, 2], D[:, 1]], 1)
     lo, hi = W.min(0), W.max(0)

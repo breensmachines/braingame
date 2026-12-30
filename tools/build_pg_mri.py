@@ -46,20 +46,14 @@ idx = np.argwhere(m); pts = idx[:, ::-1] + o                          # LPS mm (
 best_d = np.full(len(pts), np.inf); best_c = np.zeros(len(pts), np.uint8)
 for hs, s in enumerate(('lh', 'rh')):
     P, F, gy, _ = load_playground(s, brain)
-    gy = np.where(gy == 23, 22, gy)
+    gy = np.where(gy == 23, 32, gy)                                   # isthmus -> posterior cingulate
     nv = len(P)
     fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P)
     for k in range(3): np.add.at(N, F[:, k], fn)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
     if ((P - P.mean(0)) * N).sum() < 0: N = -N
     Q = P @ M2L[:3, :3].T + M2L[:3, 3]; NQ = N @ M2L[:3, :3].T
-    # cingulate split: nearer (along the surface) to frontal or to parietal cortex
-    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); w = np.linalg.norm(Q[E[:, 0]] - Q[E[:, 1]], axis=1)
-    cg = gy == 22; keep = cg[E[:, 0]] | cg[E[:, 1]]
-    G = sparse.coo_matrix((w[keep], (E[keep, 0], E[keep, 1])), shape=(nv, nv)).tocsr(); G = G.maximum(G.T)
-    src = np.nonzero(~cg & np.isin(gy, list(FR | PA)) & (np.asarray((G > 0).sum(1)).ravel() > 0))[0]
-    _, _, srcs = dijkstra(G, indices=src, min_only=True, return_predecessors=True)
-    g2 = gy.copy(); post = cg & (srcs >= 0) & np.isin(gy[np.maximum(srcs, 0)], list(PA)); g2[post] = 23
+    g2 = np.where(gy == 32, 23, gy)                                   # the posterior cingulate (its own label now) keeps code 23 in the label map
     code = np.where(gy == 30, 0, 1 + g2 + 64 * hs).astype(np.uint8)
     tree = cKDTree(Q); d, j = tree.query(pts, k=8, distance_upper_bound=5.0)
     for c in range(8):
@@ -67,7 +61,7 @@ for hs, s in enumerate(('lh', 'rh')):
         under = ((Q[jj2] - pts) * NQ[jj2]).sum(1) > -0.5                # voxel lies beneath this vertex
         sel = ok & under & (d[:, c] < best_d)
         best_d[sel] = d[sel, c]; best_c[sel] = code[jj2[sel]]
-    print(s, 'cingulate posterior share', round(post.sum() / max(cg.sum(), 1), 2))
+    print(s, 'cingulate posterior share', round((gy == 32).sum() / max(np.isin(gy, [22, 32]).sum(), 1), 2))
 labv = np.zeros(m.shape, np.uint8); labv[tuple(idx.T)] = best_c
 rec = dict(dims=[int(m.shape[2]), int(m.shape[1]), int(m.shape[0])], o=[round(float(x), 4) for x in o], img=pack(img), lab=pack(labv))
 open(os.path.join(DATA, 'pg', 'mri.js'), 'w').write('window.__PGMRI=' + json.dumps(rec, separators=(',', ':')) + ';')
