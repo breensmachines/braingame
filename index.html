@@ -130,6 +130,9 @@ input[type=range]{width:100%}
 .fb{min-height:1.5em;font-weight:600;margin:10px 0}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
 .stage .tools[hidden],.stage .views[hidden]{display:none}
 .stage #mr{position:absolute;inset:0;width:100%;height:100%;background:#050506;cursor:crosshair;touch-action:none}.stage #mr[hidden],.mtools[hidden]{display:none}
+.mscout{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}.mscout[hidden]{display:none}.stage .mscout canvas{position:static;inset:auto;height:auto;width:120px;border-radius:8px;border:1px solid var(--line);background:#050506;cursor:pointer;touch-action:none;display:block}
+.mside{display:flex;flex-direction:column;align-items:flex-end;padding:4px 9px;border-radius:8px;background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line);line-height:1.15}.mside b{font:700 13px Archivo,system-ui,sans-serif;letter-spacing:.06em}.mside span{font-size:11px;color:var(--mut)}
+.mside.l{background:#ffb02e;border-color:#ffb02e;color:#1a1000}.mside.r{background:#3fc7ff;border-color:#3fc7ff;color:#00141c}.mside.l span,.mside.r span{color:inherit;opacity:.8}
 .mtools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.mtools button{min-height:34px;padding:4px 9px;font-size:13px;background:color-mix(in srgb,var(--panel) 85%,transparent)}
 .stage.mri .msg{color:#bbb}
 .foot{padding:2px max(3vw,14px) 6px;color:var(--mut);font-size:12px;line-height:1.4}.foot summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;list-style:none}.foot summary::-webkit-details-marker{display:none}.foot details[open]{max-height:30vh;overflow:auto}.foot details[open] summary{display:none}
@@ -150,7 +153,7 @@ input[type=range]{width:100%}
 .stage .views{left:8px;right:8px;top:8px;flex-wrap:nowrap;gap:4px}.stage .views button{flex:1 1 0;min-height:30px;padding:3px 2px;font-size:12px}
 .stage .tools{top:auto;bottom:8px;left:8px;gap:6px}.stage .tools button,.mtools button{min-height:30px;padding:3px 8px;font-size:12px}.spread{width:150px;padding:3px 8px;font-size:12px}
 .stage .msg{top:44px;bottom:auto;left:10px;right:10px;font-size:12px;text-shadow:0 1px 3px #000}.stage.mri .msg{top:auto;bottom:10px;left:auto;right:48px;max-width:60%;text-align:right}
-#orient{width:66px;height:66px;inset:auto 6px 44px auto}#tipsBtn{right:8px;bottom:8px}
+#orient{width:66px;height:66px;inset:auto 6px 44px auto}.mscout{right:6px;top:6px}.stage .mscout canvas{width:84px}.mside b{font-size:12px}.mside span{font-size:10px}#tipsBtn{right:8px;bottom:8px}
 .prompt{font-size:16px;margin:2px 0 8px}h2{margin:10px 0 6px}
 .choices,.choices.many{grid-template-columns:1fr 1fr;gap:5px}.choices button{min-height:36px;padding:4px 8px;font-size:13px;line-height:1.2}
 .combo{margin:6px 0 2px;padding:5px 8px}.combo b{font-size:20px}.combo span{font-size:11px;margin-top:2px}.fb{margin:6px 0;min-height:1.3em}
@@ -178,6 +181,7 @@ input[type=range]{width:100%}
   <section class="stage" id="stage">
     <div class="pedestal" aria-hidden="true"></div><canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="mr" hidden aria-label="MRI slice"></canvas>
     <div class="mtools" id="mtools" hidden><div class="seg" id="mPlane"><button data-v="ax">Axial</button><button data-v="cor">Coronal</button><button data-v="sag">Sagittal</button></div><label class="spread">Slice <span id="mNum"></span><input type="range" id="mSl" min="0" max="1" value="0"></label></div>
+    <div class="mscout" id="mScout" hidden><canvas id="mScC" title="Where this slice is. Tap or drag to move it."></canvas><div class="mside" id="mSide"></div></div>
     <div class="views" id="views"><button data-v="lat">Lateral</button><button data-v="med">Medial</button><button data-v="sup">Top</button><button data-v="inf">Bottom</button><button data-v="ant">Front</button><button data-v="post">Back</button></div>
     <div class="tools" id="tools"><div class="seg" id="disp"><button data-v="lh">Left</button><button data-v="rh">Right</button><button data-v="both">Both</button></div>
       <label class="spread">Sylvian spread <input type="range" id="spread" min="0" max="100" value="0"></label></div>
@@ -721,9 +725,9 @@ function mrFrame(){const{nx,ny,nz,lab}=MV,C={ax:new Uint32Array(nz),cor:new Uint
   for(let z=0,i=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,i++){const c=lab[i];if(!c)continue;let k=memo.get(c);if(k===undefined)memo.set(c,k=mrIn(c));if(k){C.ax[z]++;C.cor[y]++;C.sag[x]++}}
   const pk=MR_PICK[mrKey(QZ.q.it)],pin=pk&&pk.sl&&pk.sl[QZ.q.h]||{};
   const mx=p=>Math.max(...C[p]),best=Math.max(mx('ax'),mx('cor'),mx('sag')),pl=rand(pk&&pk.pl&&pk.pl.length?pk.pl:['ax','cor','sag'].filter(p=>mx(p)>=.5*best)),m=mx(pl);
-  const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=pin[pl]!=null?pin[pl]:rand(good);QZ.click=null;mrUI();mrDraw()}
+  const good=[...C[pl].keys()].filter(i=>C[pl][i]>=.7*m);MP.plane=pl;for(const p of['ax','cor','sag'])MP.sl[p]=Math.floor(mrDims(p)[2]/2);MP.sl[pl]=pin[pl]!=null?pin[pl]:rand(good);MP.C=C;MP.pin=pin;QZ.click=null;mrUI();mrDraw()}
 function mrUI(){const n=mrDims(MP.plane)[2];$('mSl').max=n-1;$('mSl').value=MP.sl[MP.plane];$('mNum').textContent=(MP.sl[MP.plane]+1)+' / '+n;for(const b of $('mPlane').children)b.setAttribute('aria-pressed',b.dataset.v===MP.plane)}
-function mrMode(on){$('mr').hidden=!on;$('mtools').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
+function mrMode(on){$('mr').hidden=!on;$('mtools').hidden=!on;$('mScout').hidden=!on;$('views').hidden=on;$('tools').hidden=on;$('stage').classList.toggle('mri',on)}
 const mrc=$('mr'),mx2=mrc.getContext('2d'),moff=document.createElement('canvas');
 function mrGeom(){const[W,H]=mrDims(MP.plane),cw=mrc.clientWidth,ch=mrc.clientHeight,k=Math.min(cw/W,ch/H)*.9;return{W,H,k,x0:(cw-W*k)/2,y0:(ch-H*k)/2}}
 function mrDraw(){if(!MV||mrc.hidden)return;const d=devicePixelRatio||1,cw=mrc.clientWidth,ch=mrc.clientHeight;if(mrc.width!==Math.round(cw*d)||mrc.height!==Math.round(ch*d)){mrc.width=Math.round(cw*d);mrc.height=Math.round(ch*d)}
@@ -734,12 +738,52 @@ function mrDraw(){if(!MV||mrc.hidden)return;const d=devicePixelRatio||1,cw=mrc.c
   moff.getContext('2d').putImageData(id,0,0);const g=mx2;g.setTransform(d,0,0,d,0,0);g.fillStyle='#050506';g.fillRect(0,0,cw,ch);g.imageSmoothingEnabled=true;g.drawImage(moff,x0,y0,W*k,H*k);
   g.fillStyle='rgba(235,235,230,.85)';g.font='600 15px Archivo,system-ui,sans-serif';g.textBaseline='middle';const[a,b]=pl==='sag'?['A','P']:['R','L'];
   g.textAlign='left';g.fillText(a,x0+6,y0+H*k/2);g.textAlign='right';g.fillText(b,x0+W*k-6,y0+H*k/2);
-  if(QZ.click&&QZ.click.pl===pl&&QZ.click.s===s){const X=x0+(QZ.click.u+.5)*k,Y=y0+(QZ.click.r+.5)*k;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(X-8,Y);g.lineTo(X+8,Y);g.moveTo(X,Y-8);g.lineTo(X,Y+8);g.stroke()}}
+  if(QZ.click&&QZ.click.pl===pl&&QZ.click.s===s){const X=x0+(QZ.click.u+.5)*k,Y=y0+(QZ.click.r+.5)*k;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(X-8,Y);g.lineTo(X+8,Y);g.moveTo(X,Y-8);g.lineTo(X,Y+8);g.stroke()}mrScout()}
 // after an answer: if the target is not on the slice in view, move to its best slice in this plane
 function mrEnsure(){const pl=MP.plane,[W,H,n]=mrDims(pl),memo=new Map(),inn=c=>{if(!c)return false;let m=memo.get(c);if(m===undefined)memo.set(c,m=mrIn(c));return m};
   const cnt=s=>{let k=0;for(let r=0;r<H;r++)for(let u=0;u<W;u++)if(inn(MV.lab[mrIdx(pl,s,u,r)]))k++;return k};
   if(cnt(MP.sl[pl])<20){let bs=MP.sl[pl],bc=-1;for(let s=0;s<n;s+=2){const c=cnt(s);if(c>bc){bc=c;bs=s}}MP.sl[pl]=bs;mrUI()}mrDraw()}
 function mrSlice(s){const n=mrDims(MP.plane)[2];MP.sl[MP.plane]=Math.max(0,Math.min(n-1,s));mrUI();mrDraw()}
+// Linked planes (Matt, Dec 2026: switching planes used to drop you on the middle slice, i.e. the midline on sagittal).
+// A plane you switch to opens on Matt's pinned slice for it if there is one, otherwise on the slice through the part of the target
+// in view (falling back to a slice where the target is near its largest), so sagittal always lands on the target's side.
+const PAX={ax:2,cor:1,sag:0};
+function mrXYZ(pl,s,u,r){const nz=MV.nz;return pl==='ax'?[u,r,s]:pl==='cor'?[u,s,nz-1-r]:[s,u,nz-1-r]}
+function mrCentroid(pl,s){const[W,H]=mrDims(pl),memo=new Map(),a=[0,0,0];let n=0;
+  for(let r=0;r<H;r++)for(let u=0;u<W;u++){const c=MV.lab[mrIdx(pl,s,u,r)];if(!c)continue;let m=memo.get(c);if(m===undefined)memo.set(c,m=mrIn(c));if(m){const p=mrXYZ(pl,s,u,r);a[0]+=p[0];a[1]+=p[1];a[2]+=p[2];n++}}
+  return n>=8?a.map(v=>Math.round(v/n)):null}
+function mrGo(pl){if(pl===MP.plane)return;const pin=MP.pin&&MP.pin[pl],C=MP.C&&MP.C[pl];
+  if(QZ.q&&pin!=null)MP.sl[pl]=pin;
+  else if(QZ.q&&C){const m=Math.max(...C),c=mrCentroid(MP.plane,MP.sl[MP.plane]);let t=c?c[PAX[pl]]:null;
+    if(t==null||C[t]<.3*m){const good=[...C.keys()].filter(i=>C[i]>=.7*m),ref=t==null?good[good.length>>1]:t;t=good.reduce((b,i)=>Math.abs(i-ref)<Math.abs(b-ref)?i:b,good[0])}
+    MP.sl[pl]=t}
+  MP.plane=pl;mrUI();mrDraw()}
+// Locator: a small scout image (axial for sagittal and coronal, coronal for axial) with a line at the slice in view, the midline dashed,
+// and which hemisphere a sagittal slice is in, with its distance from the midline. Tap or drag on it to move the slice.
+function mrMid(){if(MV.mid!=null)return MV.mid;const{nx,lab}=MV,L=new Float64Array(nx),R=new Float64Array(nx);
+  for(let i=0;i<lab.length;i++){const c=lab[i];if(c)(c&64?R:L)[i%nx]++}
+  const pct=(h,q)=>{const t=h.reduce((a,b)=>a+b,0)*q;let a=0;for(let x=0;x<nx;x++){a+=h[x];if(a>=t)return x}return nx-1};
+  return MV.mid=(pct(R,.995)+pct(L,.005))/2}   // x runs to the patient's left: right hemisphere at low x
+function mrScoutSrc(pl){MV.scout=MV.scout||{};if(MV.scout[pl])return MV.scout[pl];const[W,H,n]=mrDims(pl);let bs=n>>1,bc=-1;
+  for(let s=0;s<n;s+=2){let c=0;for(let r=0;r<H;r+=2)for(let u=0;u<W;u+=2)if(MV.img[mrIdx(pl,s,u,r)]>20)c++;if(c>bc){bc=c;bs=s}}
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const id=new ImageData(W,H),D=id.data;
+  for(let r=0;r<H;r++)for(let u=0;u<W;u++){const v=MV.img[mrIdx(pl,bs,u,r)],o=4*(r*W+u);D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}
+  cv.getContext('2d').putImageData(id,0,0);return MV.scout[pl]=cv}
+const msc=$('mScC');
+function mrScoutPlane(){return MP.plane==='ax'?'cor':'ax'}
+function mrScout(){if(!MV||$('mScout').hidden)return;const sp=mrScoutPlane(),src=mrScoutSrc(sp),W=src.width,H=src.height,d=devicePixelRatio||1,cw=msc.clientWidth,ch=Math.round(cw*H/W);
+  msc.style.height=ch+'px';if(msc.width!==Math.round(cw*d)||msc.height!==Math.round(ch*d)){msc.width=Math.round(cw*d);msc.height=Math.round(ch*d)}
+  const g=msc.getContext('2d'),k=cw/W,pl=MP.plane,s=MP.sl[pl],mid=mrMid();g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.drawImage(src,0,0,cw,ch);
+  g.setLineDash([3,3]);g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.beginPath();g.moveTo((mid+.5)*k,0);g.lineTo((mid+.5)*k,ch);g.stroke();g.setLineDash([]);
+  g.strokeStyle='#ffd34d';g.lineWidth=2;g.beginPath();
+  if(pl==='sag'){g.moveTo((s+.5)*k,0);g.lineTo((s+.5)*k,ch)}else if(pl==='cor'){g.moveTo(0,(s+.5)*k);g.lineTo(cw,(s+.5)*k)}else{const r=MV.nz-1-s;g.moveTo(0,(r+.5)*k);g.lineTo(cw,(r+.5)*k)}g.stroke();
+  g.fillStyle='rgba(235,235,230,.9)';g.font='700 11px Archivo,system-ui,sans-serif';g.textBaseline='top';g.textAlign='left';g.fillText('R',4,3);g.textAlign='right';g.fillText('L',cw-4,3);
+  const side=$('mSide');if(pl==='sag'){const mm=Math.round(Math.abs(s-mid)),L=s>mid;side.className='mside '+(mm<2?'':L?'l':'r');side.innerHTML=mm<2?'<b>Midline</b>':'<b>'+(L?'LEFT':'RIGHT')+'</b><span>'+mm+' mm from midline</span>'}
+  else{side.className='mside';side.innerHTML='<b>'+(pl==='ax'?'Axial':'Coronal')+'</b>'}}
+{let down=false;const at=e=>{const b=msc.getBoundingClientRect(),src=mrScoutSrc(mrScoutPlane()),k=b.width/src.width,u=Math.floor((e.clientX-b.left)/k),r=Math.floor((e.clientY-b.top)/k),pl=MP.plane;
+    mrSlice(pl==='sag'?u:pl==='cor'?r:MV.nz-1-r)};
+  msc.addEventListener('pointerdown',e=>{down=true;try{msc.setPointerCapture(e.pointerId)}catch(_){}at(e)});msc.addEventListener('pointermove',e=>{if(down)at(e)});
+  for(const t of['pointerup','pointercancel'])msc.addEventListener(t,()=>{down=false})}
 // touch: swipe up/down on the image to page through slices (a swipe is not a click)
 {let y0=null,acc=0,moved=false;mrc.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;y0=e.clientY;acc=0;moved=false;try{mrc.setPointerCapture(e.pointerId)}catch(_){}});
   mrc.addEventListener('pointermove',e=>{if(y0===null)return;acc+=e.clientY-y0;y0=e.clientY;while(Math.abs(acc)>=8){moved=true;const d=Math.sign(acc);mrSlice(MP.sl[MP.plane]+d);acc-=8*d}});
@@ -747,7 +791,7 @@ function mrSlice(s){const n=mrDims(MP.plane)[2];MP.sl[MP.plane]=Math.max(0,Math.
   mrc.addEventListener('click',e=>{if(moved){moved=false;e.stopImmediatePropagation()}},true)}
 mrc.addEventListener('wheel',e=>{e.preventDefault();mrSlice(MP.sl[MP.plane]+(e.deltaY>0?1:-1))},{passive:false});
 $('mSl').oninput=e=>mrSlice(+e.target.value);
-$('mPlane').onclick=e=>{const b=e.target.closest('button');if(!b)return;MP.plane=b.dataset.v;mrUI();mrDraw()};
+$('mPlane').onclick=e=>{const b=e.target.closest('button');if(b)mrGo(b.dataset.v)};
 new ResizeObserver(mrDraw).observe(mrc);
 mrc.addEventListener('click',e=>{if(S.stage!=='quiz'||QZ.board!=='mri'||QZ.type!=='find'||QZ.answered||!QZ.q)return;const{W,H,k,x0,y0}=mrGeom(),rc=mrc.getBoundingClientRect(),u=Math.floor((e.clientX-rc.left-x0)/k),r=Math.floor((e.clientY-rc.top-y0)/k);
   if(u<0||r<0||u>=W||r>=H)return;const pl=MP.plane,s=MP.sl[pl],c=MV.lab[mrIdx(pl,s,u,r)];
