@@ -322,7 +322,7 @@ const still=matchMedia('(prefers-reduced-motion: reduce)');let lastT=0;
 // select screen: the mascot floats (mascot() below); a fling spins it, then it turns back to face the player
 function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){mascot(dt);idle(dt);draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
 
-// ---- the mascot (select screen). Matt, Jan 2027: no turntable; the brain floats and bobs, tipping to show its dorsal and basal surfaces so the eyes
+// ---- the mascot (select screen). Matt, Jan 2027: no turntable; the brain floats in place and bobs like Lakitu, pointed at the player; the eyes
 // have more to look around at. Grab the brain and it stretches (Mario 64 face style), snaps back with a jiggle, then shivers: a ripple through the
 // Sylvian fissures and a little "no" head shake. Grab an eye and it pulls out on its optic nerve, which straightens and thins; the brain winces as it
 // goes taut, and on release the eye snaps back hard and the brain flinches. Expressions use the frontal gyri over the eyes as brows. All kept subtle.
@@ -369,7 +369,12 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
   // a fling spins it; once that dies down it turns back to face the player
   if(!drag){M.yaw+=M.spin*dt;M.spin*=Math.exp(-dt*1.6);if(Math.abs(M.spin)<.08){const tgt=Math.round(M.yaw/(2*Math.PI))*2*Math.PI;M.yaw+=(tgt-M.yaw)*(1-Math.exp(-dt*.9))}}
   // float: slow sway, a gentle nod down (basal surface) and up (dorsal), and a bob
-  const sway=.30*Math.sin(T*.21)+.07*Math.sin(T*.57+1.3),nod=.10+.30*Math.sin(T*.27+.6)+.05*Math.sin(T*.73),bob=2.0*Math.sin(T*.86)+.7*Math.sin(T*1.41+2);
+  // Matt: a Lakitu float. Stays pointed at the player; a quicker, bigger vertical bob with a springy shape (snappy at the bottom,
+  // a hang at the top), a little nose-dip that follows the bob, and only a faint sway. Lift varies slowly so it never looks mechanical.
+  const ph=T*4.6,amp=5.2*(1+.18*Math.sin(T*.37)),
+    bob=amp*(Math.sin(ph)+.22*Math.sin(2*ph-1.57))+.9*Math.sin(T*1.3+2),
+    sway=.06*Math.sin(T*.55)+.025*Math.sin(T*1.7+1.3),
+    nod=.10+.045*Math.cos(ph-.5)+.03*Math.sin(T*.43);
   // pending reactions
   if(M.pendShiver&&(!M.def||v3.len(M.def.d)<1.5)){M.pendShiver=false;M.shake={t:0,a:.5};M.rip={t:0,a:.5}}
   if(M.delay>0){M.delay-=dt;if(M.delay<=0&&M.pend){const p=M.pend;M.pend=null;M.surpV+=p.surp;M.joltV+=p.jolt;M.shake={t:0,a:p.shake};M.rip={t:0,a:p.rip}}}
