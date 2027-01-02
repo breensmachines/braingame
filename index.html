@@ -315,8 +315,8 @@ function frame(){const v=visible(),a=cv.clientWidth/Math.max(1,cv.clientHeight),
   const E=S.stage==='setup'&&EY[S.brain];if(E)for(const k of eyeSides(E))for(const o of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const R=E.r*1.5,d=[0,1,2].map(i=>E.c[k][i]+o[i]*R-cam.ctr[i]);   // keep the globes in frame
     need=Math.max(need,Math.abs(d[0]*r[0]+d[1]*r[1]+d[2]*r[2])/(t*a)-(d[0]*f[0]+d[1]*f[1]+d[2]*f[2]),Math.abs(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/t-(d[0]*f[0]+d[1]*f[1]+d[2]*f[2]))}
   cam.dist=need*1.12}
-// which globes to draw: only the side whose hemisphere is shown (world x > 0 is left)
-function eyeSides(E){const v=visible();return[0,1].filter(k=>v.includes(E.c[k][0]>0?'lh':'rh'))}
+// which globes to draw: both, even when only one hemisphere is shown
+function eyeSides(E){return[0,1]}   // Matt (Jan 2027): both globes even when only one hemisphere is shown
 function mats(){const W=cv.width,H=cv.height,e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)];
   const f=[cam.ctr[0]-e[0],cam.ctr[1]-e[1],cam.ctr[2]-e[2]],fl=Math.hypot(...f);f.forEach((v,i)=>f[i]=v/fl);let up=[0,1,0];if(Math.abs(f[1])>0.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}
   const sx=[f[1]*up[2]-f[2]*up[1],f[2]*up[0]-f[0]*up[2],f[0]*up[1]-f[1]*up[0]],sl=Math.hypot(...sx);sx.forEach((v,i)=>sx[i]=v/sl);const u=[sx[1]*f[2]-sx[2]*f[1],sx[2]*f[0]-sx[0]*f[2],sx[0]*f[1]-sx[1]*f[0]];
