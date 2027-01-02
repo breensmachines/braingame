@@ -5,12 +5,12 @@
 ## Where things stand (Dec 2026)
 
 - `index.html` holds **both tiers** behind one select screen ("Choose your brain"), one difficulty meter and shared controls. It is a self-contained WebGL2 page with no build step.
-  - **Starter brain** (`S.brain==='pg'`, the entry tier, default for new visitors): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`); plus **Seed** (`QZ.type==='seed'`, `pgSeed()`), the 7T seed game run on the starter brain.
-  - **7T brain** (`S.brain==='edlow'`): the Edlow game, the harder tier aimed at senior residents, fellows and attendings.
+  - **The main game** (`S.brain==='pg'`; Matt, Jan 2027: not called "Starter brain" any more, it is simply the game until he has a library of well-annotated brains; shown by default): the brain playground's pial surface and its quiz (Name it / Find it; levels 1-5 Beginner..Expert; lobes, gyri and sulci), shown on the 3D surface or on **MRI slices** (`QZ.board`); plus **Seed** (`QZ.type==='seed'`, `pgSeed()`), the 7T seed game run on the starter brain.
+  - **7T brain, beta** (`S.brain==='edlow'`): the Edlow game. Matt hasn't fixed its gyral anatomy yet, so it is offered as a small "7T brain · Beta" pill above the menu (`brainPick`, `.brainalt`), with a "Back to the main game" button while it is on.
   - Only the chosen brain loads (pg 11 MB, Edlow 28.5 MB); the choice is remembered in localStorage (`braingame-brain`).
 - It is also published as a private claude.ai artifact: https://claude.ai/artifact/XJU98yqXY8HreQm4osxVkA (slug `f562879a-24c5-45ac-ab83-1af70a32b5ef`). Keep the artifact and `main` in step when publishing.
 - **Next planned work**
-  1. ~~Bring in the easier entry tier~~ (done Dec 2026, merged to `main` and published to the artifact). "Starter brain" and "7T brain" are placeholder names for Matt to replace.
+  1. ~~Bring in the easier entry tier~~ (done Dec 2026, merged to `main` and published to the artifact). Names are placeholders for Matt to replace.
   2. **Fix border leeway as a constant.** The Tight/Normal/Loose choice gives too little leniency; Matt can't get above about 95% even on Loose with an attempt he's happy with. Measure it rather than guess: score the key against itself with borders shifted by known amounts, and look at where real attempts lose points (stray islands in the key, unlabelled areas, regions merged or split differently). Then pick one leeway and possibly rescale the score so a good-faith attempt lands around 95-100%. Remove the selector afterwards.
   2b. ~~Starter brain relabel~~ Done (Dec 2026): the playground now labels gyri with a seed/sulcus-stop flood computed in its page (`seedFlood`, baked seeds, `MW_ADD`), not in its label files. `tools/playground.py` ports that flood exactly (checked vertex for vertex against the playground's own JS in Node), so `build_pg.py`, `build_pg_mri.py` and `build_spread.py` use the new labels. If Matt changes the baked seeds again, rerun those three.
   2c. **Fusiform split** (Dec 2026, as in the playground): the starter brain's label 20 is "Fusiform gyrus, temporal part" (temporal lobe) and a new label 31 is "Fusiform gyrus, occipital part" (occipital lobe; `PGN`/`PGL` index 31). In the key scheme 31 means non-cortical, so `loadPG` maps 31 -> 20 for `BR.pg.key` (the Seed game and anything else keyed to the answer key treat the fusiform as one gyrus), and `build_spread.py` merges 31 into 20 before matching the 7T key. The quiz bins the two parts as "Fusiform gyrus" (`BIN_FUS`, level 4) and asks the parts at Expert (`OB_G[5]`); the collateral and occipitotemporal sulci border both parts, and the occipitotemporal sulcus also takes the lateral occipital gyri on its outer side.
@@ -26,8 +26,9 @@
 - He wants non-cortical areas (callosum, deep nuclei, medial cut) excluded from scoring so players aren't unfairly penalised.
 - Erase removes seeds; free painting was judged too much freedom.
 - Difficulty (`difficulty`), Matt's rules (Dec 2026), on one 0-1 scale (ranks Gentle <0.2, Fair <0.42, Tough <0.66, Brutal <0.86, On fire):
-  - Seed the gyri is much harder than Name it, not a little. 7T Name it: lobes 0.08, gyri of one lobe 0.24, all gyri 0.34. 7T Seed: lobes 0.44, gyri of one lobe 0.60, all gyri 0.72.
-  - Both hemispheres: much harder in Seed (twice the work: +0.12 lobes, +0.14 gyri), only slightly in Name it (+0.03, the side-to-side step).
+  - Jan 2027: the two brains are about equally hard, and Seed is only slightly harder than Name it (it used to be rated far harder). Name it: lobes 0.08, gyri of one lobe 0.24, all gyri 0.34. Seed (either brain, same numbers): lobes 0.18, gyri of one lobe 0.34, all gyri 0.44.
+  - Both hemispheres: Seed +0.06 lobes, +0.08 gyri; Name it +0.03 (the side-to-side step).
+  - With these numbers nothing reaches "On fire" (0.86); the top is about 0.78 (Expert Find it on MRI), and Seed tops out about 0.67. Matt to decide whether to rescale.
   - Seed modifiers: Test +0.04, Tight leeway +0.04 (Loose -0.03), no outlines +0.03, no lobe colours on gyri +0.04. Name it: Test +0.03.
   - Starter quiz: the level is the obscurity: surface 0.04 / 0.12 / 0.22 / 0.32 / 0.40, Find it +0.04. MRI is moderately harder for lobes and main gyri but much harder for obscure ones (it depends on the plane): +0.08 / 0.12 / 0.20 / 0.28 / 0.34 by level.
   - Within the same settings gyri still rate above lobes; the old "every gyri game above every lobes game" rule is gone (a hard Seed lobes game can outrank an easy Name gyri game).
@@ -57,7 +58,7 @@ Matt picks which plane (and optionally which slice, per side) each MRI question 
 
 ## Seed on the starter brain (`pgSeed()`)
 
-The 7T seed game's code runs unchanged on the starter brain: `BR.pg.key` is the starter's seed-flood labels (same label scheme as the answer key), `LOBE` defaults to `KLOBES` (the key's lobe list), and `shown`, `dispUI`, `colours`, `setup` and `difficulty` branch on `pgSeed()`. The setup panel is the 7T one with the starter's Name it / Find it / Seed switch (`qTypeClick`). Rated like the 7T seed game minus 0.04.
+The 7T seed game's code runs unchanged on the starter brain: `BR.pg.key` is the starter's seed-flood labels (same label scheme as the answer key), `LOBE` defaults to `KLOBES` (the key's lobe list), and `shown`, `dispUI`, `colours`, `setup` and `difficulty` branch on `pgSeed()`. The setup panel is the 7T one with the starter's Name it / Find it / Seed switch (`qTypeClick`). Rated the same as the 7T seed game.
 
 ## Coins, streaks and multipliers (`COIN`, `award`, `rightAnswer`, `comboHTML`)
 

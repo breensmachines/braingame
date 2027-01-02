@@ -1,11 +1,10 @@
 # braingame
 
-A browser game for learning lobar, gyral and sulcal anatomy on a 3D brain. Choose your brain:
+A browser game for learning lobar, gyral and sulcal anatomy on a 3D brain. Name the highlighted lobe, gyrus or sulcus, find the one asked for, or seed gyri and watch them flood to the sulcal fundi, across five levels from Beginner to Expert. Play it on the 3D pial surface or on MRI slices (skull-stripped T1, axial, coronal and sagittal).
 
-- **Starter brain** (entry tier): a pial surface. Name the highlighted lobe, gyrus or sulcus, or find the one asked for, across five levels from Beginner to Expert. Play it on the 3D surface or, harder, on MRI slices (beta; skull-stripped T1, axial, coronal and sagittal).
-- **7T brain** (harder tier): a Klingler-style white-matter surface. Seed gyri and watch them flood to the sulcal fundi, or name highlighted regions. Choose lobes or gyri, a single lobe, either or both hemispheres, practice or test mode, how much leeway to allow at borders, and how many hints to show.
+**7T brain (beta):** a Klingler-style white-matter surface from a 7T ex vivo scan, with seed and name games (lobes or gyri, a single lobe, either or both hemispheres, practice or test, border leeway, hints). Its gyral labels are not final yet.
 
-A select screen with a turning preview brain shows how hard the chosen game is, from a cool green to on fire. Both share the views, the hemisphere filter and a Sylvian spread slider that opens the fissure to show the insula. The other brain loads only when you choose it.
+A select screen with a floating brain mascot shows how hard the chosen game is, from a cool green to on fire. Both brains share the views, the hemisphere filter and a Sylvian spread slider that opens the fissure to show the insula. The other brain loads only when you choose it.
 
 Open `index.html` from any static web server (GitHub Pages works). No build step.
 
@@ -15,7 +14,7 @@ Surfaces are derived from Edlow BL et al., *7 Tesla MRI of the ex vivo human bra
 
 Gyral answer key: Matt B.
 
-Starter brain: pial surface, gyral labels, Sylvian spread and quiz from the [brain playground](https://github.com/breensmachines/brain).
+3D brain and MRI: pial surface, gyral labels, Sylvian spread and quiz from the [brain playground](https://github.com/breensmachines/brain).
 
 ## Files
 
@@ -24,6 +23,6 @@ Starter brain: pial surface, gyral labels, Sylvian spread and quiz from the [bra
 - `data/key.js`: gyral answer key
 - `data/spread.js`: Sylvian spread displacement field
 - `data/ao.js`: baked ambient occlusion
-- `data/pg/lh.js`, `data/pg/rh.js`: the starter brain (surface, depth, gyral labels, spread, ambient occlusion), built by `tools/build_pg.py`
+- `data/pg/lh.js`, `data/pg/rh.js`: the main brain (surface, depth, gyral labels, spread, ambient occlusion), built by `tools/build_pg.py`
 - `data/eyes.js`: the globes and optic apparatus shown on the select screen, built by `tools/build_eyes.py`
-- `data/pg/mri.js`: the starter brain's skull-stripped T1 and gyral label map for the MRI mode, built by `tools/build_pg_mri.py`
+- `data/pg/mri.js`: the main brain's skull-stripped T1 and gyral label map for the MRI mode, built by `tools/build_pg_mri.py`

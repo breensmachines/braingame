@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brain Game</title>
-<meta name="claude:search" content="An anatomy game on a 3D white-matter surface of a human brain. Players drop seeds that flood out to the sulcal fundi to map lobes or gyri, or name a highlighted gyrus, in practice or test mode with per-gyrus scores. Also a starter quiz on a pial surface and MRI slices. A dark arcade look: animated neural-network background, a glowing select screen with a turning preview brain that tints from cool green to fire with difficulty.">
+<meta name="claude:search" content="An anatomy game for lobes, gyri and sulci on a 3D brain and on MRI slices: name the highlighted region, find the one asked for, or drop seeds that flood out to the sulcal fundi, across five levels. A 7T ex vivo white-matter brain is available in beta. A dark arcade look: animated neural-network background and a floating brain mascot with eyes that tints from cool green to fire with difficulty.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Russo+One&display=swap" rel="stylesheet">
 <style>
@@ -122,6 +122,11 @@ h2:first-child{margin-top:0}
 .choices .right{background:var(--ok);color:#fff;border-color:var(--ok)}.choices .wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
 table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 2px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%}
+/* the 7T brain: a small beta option above the menu (Matt, Jan 2027) */
+.brainalt{display:flex;margin:0 0 10px}.brainalt button{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:0;padding:4px 10px;font-size:12px;border-radius:999px;opacity:.85}
+.brainalt button:hover{opacity:1}.brainalt b{font-size:12px}.brainalt button span{color:var(--mut);font-size:11px}
+.brainalt.on{flex-direction:column;align-items:flex-start;gap:6px;font-size:12px;line-height:1.4;color:var(--mut)}.brainalt.on b{color:var(--fg,inherit);font-size:13px}
+.beta{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:#ffb020;color:#1a1200;vertical-align:1px}
 .brains{display:grid;grid-template-columns:1fr 1fr;gap:6px}.brains button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px}
 .brains b{font-size:15px}.brains span{font-size:12px;line-height:1.35;color:var(--mut)}.brains em{font-style:normal;font-size:11px;color:var(--mut)}.brains button[aria-pressed=true] span,.brains button[aria-pressed=true] em{color:inherit;opacity:.8}
 .prompt{font-size:18px;font-weight:600;line-height:1.3;margin:4px 0 10px}
@@ -192,7 +197,7 @@ input[type=range]{width:100%}
   <div class="hud" id="hud"></div>
 </main>
 <div class="tour" id="tour" hidden><div class="hole" id="tHole"></div><svg class="arrow" id="tArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="spin" id="tSpin" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M4.5 9a8 8 0 0 1 15 0M19.5 15a8 8 0 0 1-15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19.8 4.8 19.5 9l-4.1-.6M4.2 19.2 4.5 15l4.1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tip" id="tTip" role="dialog" aria-live="polite"></div></div>
-<footer class="foot"><details><summary>Data: Edlow et al., 7T ex vivo brain, Athinoula A. Martinos Center, Massachusetts General Hospital · Starter brain from the brain playground · <u>Credits</u></summary>Data: Edlow BL et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. Sci Data 2019 (<a href="https://doi.org/10.1038/s41597-019-0254-8">doi.org/10.1038/s41597-019-0254-8</a>; data <a href="https://doi.org/10.5061/dryad.119f80q">doi.org/10.5061/dryad.119f80q</a>), Athinoula A. Martinos Center, Massachusetts General Hospital. Gyral answer key: Matt B. Starter brain: pial surface, gyral labels and quiz from the <a href="https://github.com/breensmachines/brain">brain playground</a>.</details></footer>
+<footer class="foot"><details><summary>Data: Edlow et al., 7T ex vivo brain, Athinoula A. Martinos Center, Massachusetts General Hospital · 3D brain and MRI from the brain playground · <u>Credits</u></summary>Data: Edlow BL et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. Sci Data 2019 (<a href="https://doi.org/10.1038/s41597-019-0254-8">doi.org/10.1038/s41597-019-0254-8</a>; data <a href="https://doi.org/10.5061/dryad.119f80q">doi.org/10.5061/dryad.119f80q</a>), Athinoula A. Martinos Center, Massachusetts General Hospital. Gyral answer key: Matt B. 3D brain, MRI, gyral labels and quiz from the <a href="https://github.com/breensmachines/brain">brain playground</a>.</details></footer>
 <script>
 {
 const $=id=>document.getElementById(id),TOUCH=matchMedia('(pointer:coarse)').matches;let KEY=null;
@@ -214,8 +219,9 @@ function targets(level){let T;
 // ---- state
 const S={brain:'pg',focus:'all',tol:6,disp:'both',mode:'seed',run:'practice',level:'gyri',hemi:'lh',hints:{lobe:true,depth:true,outline:false},tool:'seed',sel:0,stage:'setup',H:{},key:{}};
 // ---- the brains: the starter (pial surface, quiz) is the entry tier; the Edlow 7T white-matter surface is the harder one
-const BR={pg:{name:'Starter brain',sub:'Pial surface. Name, find or seed lobes, gyri and sulci.',mb:11,H:{},key:{}},
-  edlow:{name:'7T brain',sub:'Ex vivo white-matter surface. Seed or name the gyri.',mb:28.5,H:{},key:{}}};
+// Matt (Jan 2027): the playground brain is simply the game for now (until there is a library of well-annotated brains); the 7T brain is a small beta option
+const BR={pg:{name:'Main game',load:'Loading the brain…',mb:11,H:{},key:{}},
+  edlow:{name:'7T brain',load:'Loading the 7T brain…',sub:'Ex vivo 7T white-matter surface; its gyral labels are not final yet.',mb:28.5,H:{},key:{}}};
 // ---- load surfaces and the answer key
 async function inflate(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
   return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())}
@@ -487,7 +493,9 @@ function colours(){if(S.brain==='pg'&&!pgSeed()){colourPG();return}for(const s o
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const seg=(id,opts,val)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const swatch=c=>`rgb(${c.map(x=>Math.round(x*255)).join(',')})`;
-const brainPick=()=>`<h2>Choose your brain</h2><div class="brains" id="gBrain">${Object.entries(BR).map(([k,b])=>`<button data-v="${k}" aria-pressed="${k===S.brain}"><b>${esc(b.name)}</b><span>${esc(b.sub)}</span>${b.H.lh?'':`<em>${b.mb} MB to load</em>`}</button>`).join('')}</div>`;
+const brainPick=()=>{const e=BR.edlow,mb=e.H.lh?'':` · ${e.mb} MB`;return S.brain==='edlow'
+  ?`<div class="brainalt on" id="gBrain"><span><b>7T brain</b> <i class="beta">Beta</i><br>${esc(e.sub)}</span><button data-v="pg">← Back to the main game</button></div>`
+  :`<div class="brainalt" id="gBrain"><button data-v="edlow"><b>7T brain</b> <i class="beta">Beta</i><span>Ex vivo 7T surface${mb}</span></button></div>`}
 function bindBrain(){$('gBrain').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==S.brain)selectBrain(b.dataset.v)}}
 const hud=()=>{$('hud').innerHTML='<div class="diff" id="diff"></div><button class="go" id="go">Start</button>'};
 function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;hud();lobby(true);if(S.brain==='pg'&&!pgSeed()){setupPG();return}
@@ -514,11 +522,11 @@ function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;hud
 function difficulty(){
   // starter quiz: the level is the obscurity; MRI adds a little for lobes and main gyri, a lot for obscure ones (it depends on the plane)
   if(S.brain==='pg'&&!pgSeed())return Math.min(1,[0,.04,.12,.22,.32,.4][QZ.tier]+(QZ.board==='mri'?[0,.08,.12,.2,.28,.34][QZ.tier]:0)+(QZ.type==='find'?.04:0));
-  // 7T: seeding is far harder than naming; both hemispheres double the seeding work but only add the side-to-side step to naming
+  // Matt (Jan 2027): the two brains are about equally hard, and seeding is only slightly harder than naming (it was rated far harder).
+  // Seed = the matching Name it rating + 0.10; both hemispheres add a little more to seeding (more work) than to naming.
   const g=S.level==='gyri',both=S.hemi==='both',lone=g&&S.focus!=='all';let d;
   if(S.mode==='name')d=(g?(lone?.24:.34):.08)+(both?.03:0)+(S.run==='test'?.03:0);
-  else d=(g?(lone?.6:.72):.44)+(both?(g?.14:.12):0)+(S.run==='test'?.04:0)+(S.tol===3?.04:S.tol===10?-.03:0)+(S.hints.outline?0:.03)+(g&&!S.hints.lobe?.04:0);
-  if(pgSeed())d-=.04;   // starter brain: a notch easier than the 7T surface
+  else d=(g?(lone?.34:.44):.18)+(both?(g?.08:.06):0)+(S.run==='test'?.04:0)+(S.tol===3?.04:S.tol===10?-.03:0)+(S.hints.outline?0:.03)+(g&&!S.hints.lobe?.04:0);
   return Math.max(0,Math.min(1,d))}
 const RANKS=[[.2,'Gentle'],[.42,'Fair'],[.66,'Tough'],[.86,'Brutal'],[2,'On fire']];
 // difficulty colour: mint and aqua when chill, then gold, orange, red; fire from 0.86 (the shader's ramp matches)
@@ -886,7 +894,7 @@ addEventListener('keydown',e=>{if(S.stage!=='quiz'||QZ.board!=='mri'||e.target.m
 // switching brains: load the other one the first time it is chosen
 let switching=false;
 async function selectBrain(b){if(switching)return;switching=true;store('braingame-brain',b);const B=BR[b];
-  try{if(!B.H.lh){got=0;TOTAL=B.mb*1e6;$('lt').textContent='0 MB';$('lb').style.width='0';$('load').querySelector('b').textContent='Loading the '+B.name.toLowerCase()+'…';$('load').hidden=false;
+  try{if(!B.H.lh){got=0;TOTAL=B.mb*1e6;$('lt').textContent='0 MB';$('lb').style.width='0';$('load').querySelector('b').textContent=B.load;$('load').hidden=false;
       await(b==='pg'?loadPG():loadEdlow());upload(B.H);$('load').hidden=true}
     S.brain=b;S.H=B.H;if(B.key)S.key=B.key;S.mapped=null;applySpread(0,true);S.disp='both';fit();view('lat');setup();colours();faceUser()}
   catch(err){console.error(err);$('load').hidden=false;$('load').innerHTML='<div><b>The brain could not load.</b>Reload the page to try again.</div>'}
