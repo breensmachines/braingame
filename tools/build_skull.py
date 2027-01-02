@@ -87,7 +87,7 @@ Rin = np.maximum(Rs, R0) + 3.0; Rout = Rin + 6.5
 # shown whole, so the skull base is closed (anterior fossa: frontal; middle: sphenoid and the petrous temporals; posterior: occipital,
 # around the foramen magnum) and the processes are added as extra geometry below. The ethmoid, maxillae and nasal bones are not shown.
 FM = np.array([0, -.25, -1.]); FM /= np.linalg.norm(FM)
-tree0 = cKDTree(U); EYE_Y = float(np.mean(eyes[:, 1]))
+tree0 = cKDTree(U); EYE_Y = float(np.mean(eyes[:, 1])); EYE_Z = float(np.mean(eyes[:, 2]))
 def bone(u):
     x, y, z = u; ax = abs(x); az = np.arctan2(x, z)
     if np.dot(u, FM) > np.cos(.2): return None                         # foramen magnum
@@ -96,32 +96,32 @@ def bone(u):
         if np.dot(u, v / dist) > np.cos(np.arcsin(min(.99, (EYE_R + 2) / dist)) + .02): return None   # orbits: just the globes
     w = .022 * np.sin(38 * az) + .012 * np.sin(91 * az + 1)
     side = 'R' if x > 0 else 'L'
+    P = C + u * Rout[tree0.query(u)[1]]
+    roof = P[2] > EYE_Z - .15 * EYE_R                                # the frontal's orbital plates are the orbital roofs: nothing of it below them
     if z < -.5:                                                      # the base
         if ax < .07 and y > .24: return None                         # cribriform plate: ethmoid, not shown
-        if y > .34 + w: return 'frontal'                             # orbital plates: the whole floor of the anterior cranial fossa
+        if y > .34 + w: return ('frontal' if roof else None) if ax < .4 else ('sphenoid' if y < .62 else None)   # orbital plates medially; laterally the greater wing, then the face (not shown)
         # sphenoid, the butterfly: body in the midline, lesser wings tapering laterally in front, greater wings spreading
         # laterally behind them (and up to the temple), the superior orbital fissure between the wings
         if .24 < y <= .34 + w and ax < .5 - 2.6 * (y - .24): return 'sphenoid'                    # lesser wings
-        if .24 < y <= .34 + w: return 'frontal'
+        if .24 < y <= .34 + w: return 'frontal' if roof else None
         if .15 < y <= .24 and .13 < ax < .46: return None                                          # superior orbital fissure
         if ax < .13 and -.1 < y <= .24: return 'sphenoid'                                          # body
         if -.03 + .12 * max(0, ax - .45) < y <= .24: return 'sphenoid'                              # greater wings (middle fossa floor)
         if ax < .13: return 'occipital'                                                             # basiocciput, the clivus
         if y > -.44 + .28 * (ax - .13) + w: return 'temporal' + side                               # petrous part, running anteromedially
         return 'occipital'
+    # greater wing of the sphenoid first (Matt: the frontal was taking it): the temple in front of the temporal squama, up to the
+    # pterion, and forward to the lateral orbital wall; the frontal meets it along the sphenofrontal suture
+    if ax > .5 and z < .1 + .3 * w and .1 < y < .72 + w: return 'sphenoid'
     # the frontal bone only roofs the orbits: below the orbits' mid-height at the front (zygomatic, maxilla, nasal and ethmoid
-    # territory) is open, except its zygomatic processes down the lateral orbital rims
+    # territory) is open
     if y > .4 and z < EZ:
-        lat = any(np.dot(u, (e - C) / np.linalg.norm(e - C)) > np.cos(np.arcsin(min(.99, (EYE_R + 5) / np.linalg.norm(e - C))) + .17)
-                  and np.sign(x) == np.sign(e[0]) and abs(x) > abs((e - C)[0] / np.linalg.norm(e - C)) for e in eyes)
-        # the orbital plates carry on behind the globes, down to the floor of the anterior fossa: where the shell lies behind the
-        # eyes it is the roof and back of the orbits, hidden by the globes from the front
-        P = C + u * Rout[tree0.query(u)[1]]
-        if P[1] < EYE_Y - EYE_R * .6 and z < EZ - .06 and ax < .62: return 'frontal'
-        if not (lat and z > EZ - .14) and not (ax > .5 and y < .62): return None
-        if lat and z > EZ - .14: return 'frontal'
-    # greater wing of the sphenoid: the temple, in front of the temporal squama and below the frontal and parietal bones (pterion above)
-    if ax > .5 and z < -.02 + .3 * w and .12 < y < .56 + w: return 'sphenoid'   # its temporal surface is a modest patch, the pterion above it
+        # behind the globes: the orbital plates of the frontal (roof, medially) and the orbital surface of the greater wing (lateral wall)
+        if P[1] < EYE_Y - EYE_R * .6 and z < EZ - .06:
+            if ax < .36: return 'frontal' if roof and ax > .16 else None   # between the orbits is ethmoid and nasal (not shown)
+            if ax < .62: return 'sphenoid'
+        return None
     if y > .34 - .26 * z + w: return 'frontal'
     if y < -.5 - .1 * z + w: return 'occipital'
     if ax > .35 and z < .24 - 1.1 * (y + .15) ** 2 + .6 * w and y <= .1: return 'temporal' + side   # squama: an arched squamosal suture
@@ -236,6 +236,10 @@ target = shell([0, .1, -1.], -8)                                                
 to_ras = lambda X: target + scale * np.stack([-(X[:, 0] - xm), X[:, 2] - bc[2], X[:, 1] - bc[1]], 1)   # ref (x left, y sup, z ant) -> RAS
 for k in (20, 21, 23, 29, 24, 30):
     V, Fk = decimate(*part(k), 1.1)
+    if k in (24, 30):   # pterygoid processes (Matt, Jan 2027): a child's are short; an adult's hang well below the skull base, so stretch them
+        r = bc[1] + 1.5                                          # their roots, at the body's floor
+        V = V.copy(); dn = V[:, 1] < r; V[dn, 1] = r + (V[dn, 1] - r) * 1.75
+        V[:, 0] = xm + (V[:, 0] - xm) * 1.15
     EXTRA['sphenoid'].append((to_ras(V), Fk))
 print('reference sphenoid scale', round(scale, 2))
 
