@@ -366,11 +366,12 @@ function mascotGrab(e){const M=MASC,ray=mrayAt(e.clientX,e.clientY),E=EY[S.brain
   if(E)for(const k of eyeSides(E)){const c=v3.add(E.c[k],M.eye[k]),oc=v3.sub(ray.e,c),b=v3.dot(oc,ray.d),q=v3.dot(oc,oc)-(E.r*1.3)**2;   // ray vs globe
     if(b*b-q>=0&&-b>0){M.grab={kind:'eye',k,A:c,off0:M.eye[k].slice(),px:(q=>[e.clientX-q[0],e.clientY-q[1]])(mproj(c))};cv.classList.add('grabbing');blip(520,.06,'sine',.03);return true}}
   const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(!hit)return false;
-  const h=hit.h,Q=baseQ(h),v=hit.v,A=[Q[3*v],Q[3*v+1],Q[3*v+2]],RR=30;let idx=[],w=[];
-  const lob=e.button===1&&lobeOf3(h,v);   // Matt: a middle-button drag pulls the whole lobe
-  if(lob){idx=lob.idx;w=lob.w}
-  else for(let i=0;i<h.nv;i++){const dx=Q[3*i]-A[0],dy=Q[3*i+1]-A[1],dz=Q[3*i+2]-A[2],d2=dx*dx+dy*dy+dz*dz;if(d2<RR*RR){const q=1-d2/(RR*RR);idx.push(i);w.push(q*q)}}
-  M.def={h,idx:Int32Array.from(idx),w:Float32Array.from(w),d:[0,0,0],v:[0,0,0]};M.grab={kind:'brain',A};cv.classList.add('grabbing');blip(300,.08,'sine',.03);return true}
+  // Matt (Jan 2027): a grab pulls the whole lobe, the grabbed gyrus a little further (local and global), and the hemisphere a little too
+  const h=hit.h,Q=baseQ(h),v=hit.v,A=[Q[3*v],Q[3*v+1],Q[3*v+2]],RR=30,n=h.nv,W=new Float32Array(n).fill(.12),lob=lobeOf3(h,v);
+  if(lob)for(let j=0;j<lob.idx.length;j++)W[lob.idx[j]]+=.7*lob.w[j];
+  for(let i=0;i<n;i++){const dx=Q[3*i]-A[0],dy=Q[3*i+1]-A[1],dz=Q[3*i+2]-A[2],d2=dx*dx+dy*dy+dz*dz;if(d2<RR*RR){const q=1-d2/(RR*RR);W[i]+=.35*q*q}}
+  const top=W[v]||1,idx=new Int32Array(n),w=new Float32Array(n);for(let i=0;i<n;i++){idx[i]=i;w[i]=W[i]/top}   // the grabbed point follows the pointer
+  M.def={h,idx,w,d:[0,0,0],v:[0,0,0]};M.grab={kind:'brain',A};cv.classList.add('grabbing');blip(300,.08,'sine',.03);return true}
 // world point -> client px on the canvas (from the last drawn frame)
 function mproj(p){const m=S.VP,r=cv.getBoundingClientRect(),x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
   return[r.left+(x/w+1)/2*r.width,r.top+(1-y/w)/2*r.height]}
