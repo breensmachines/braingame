@@ -355,10 +355,11 @@ const baseQ=h=>h.Q||h.P;
 const LOBW={};
 function lobeOf3(h,v){const L=BR[S.brain].key[h.s];if(!L)return null;const g=L[v];if(!(g>=0&&g<30))return null;const ln=KLOBES[g],k=S.brain+h.s+ln;if(LOBW[k])return LOBW[k];
   const n=h.nv,inL=new Uint8Array(n);for(let i=0;i<n;i++){const q=L[i];inL[i]=q>=0&&q<30&&KLOBES[q]===ln?1:0}
-  const D=new Float32Array(n).fill(1e9),H=[];const push=(d,i)=>{H.push([d,i]);let c=H.length-1;while(c>0){const p=(c-1)>>1;if(H[p][0]<=H[c][0])break;[H[p],H[c]]=[H[c],H[p]];c=p}},
-    pop=()=>{const top=H[0],last=H.pop();if(H.length){H[0]=last;let c=0;for(;;){const l=2*c+1,r=l+1;let m=c;if(l<H.length&&H[l][0]<H[m][0])m=l;if(r<H.length&&H[r][0]<H[m][0])m=r;if(m===c)break;[H[m],H[c]]=[H[c],H[m]];c=m}}return top};
-  for(let i=0;i<n;i++)if(inL[i])for(let j=h.ptr[i];j<h.ptr[i+1];j++)if(!inL[h.nb[j]]){D[i]=0;push(0,i);break}
-  while(H.length){const[d,u]=pop();if(d>D[u]||d>14)continue;for(let j=h.ptr[u];j<h.ptr[u+1];j++){const w2=h.nb[j];if(!inL[w2])continue;const nd=d+h.len[j];if(nd<D[w2]){D[w2]=nd;push(nd,w2)}}}
+  // distance inward from the lobe's border, out to 14 mm: a bucketed sweep (0.5 mm buckets) instead of a heap, bounded work
+  const D=new Float32Array(n).fill(99),B=28,buckets=Array.from({length:B+1},()=>[]);
+  for(let i=0;i<n;i++)if(inL[i])for(let j=h.ptr[i];j<h.ptr[i+1];j++)if(!inL[h.nb[j]]){D[i]=0;buckets[0].push(i);break}
+  for(let b=0;b<=B;b++){const q=buckets[b];for(let t=0;t<q.length;t++){const u=q[t],d=D[u];if(Math.floor(d*2)!==b)continue;
+    for(let j=h.ptr[u];j<h.ptr[u+1];j++){const w2=h.nb[j];if(!inL[w2])continue;const nd=d+h.len[j];if(nd<D[w2]&&nd<14){D[w2]=nd;const nb2=Math.floor(nd*2);if(nb2<=B)buckets[Math.max(b,nb2)].push(w2)}}}}
   const idx=[],w=[];for(let i=0;i<n;i++)if(inL[i]){idx.push(i);w.push(ease(Math.min(1,D[i]/14)))}
   return LOBW[k]={idx:Int32Array.from(idx),w:Float32Array.from(w)}}
 function mascotGrab(e){const M=MASC,ray=mrayAt(e.clientX,e.clientY),E=EY[S.brain];
@@ -1168,11 +1169,12 @@ bankUI();
 // ---- input
 let drag=null;const PT=new Map();let pinch=null;
 cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+addEventListener('mouseup',()=>{if(MASC.grab)mascotRelease()});addEventListener('blur',()=>{if(MASC.grab)mascotRelease()});   // never leave a grab hanging
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);
   if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),dist:cam.dist};drag=null;return}if(S.stage==='setup'){if(IDLE.a&&IDLE_BODY.has(IDLE.a)){drag=null;return}idleStop();if(mascotGrab(e)){drag=null;return}}drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,yaw:MASC.yaw,moved:false,lx:e.clientX,lt:performance.now(),v:0}});
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&PT.size===2){const[a,b]=[...PT.values()];cam.dist=Math.max(60,Math.min(600,pinch.dist*pinch.d/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))));draw()}});
 cv.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);if(PT.size<2)pinch=null;drag=null;if(MASC.grab)mascotRelease()});
-cv.addEventListener('pointermove',e=>{if(MASC.grab){mascotMove(e);return}if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;
+cv.addEventListener('pointermove',e=>{if(MASC.grab){if(e.pointerType==='mouse'&&e.buttons===0){mascotRelease();return}mascotMove(e);return}if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;
   if(S.stage==='setup'){MASC.yaw=drag.yaw-dx*0.008;const now=performance.now(),ddt=Math.max(1,now-drag.lt)/1000,v=-(e.clientX-drag.lx)*0.008/ddt;drag.v=drag.v*.6+v*.4;drag.lx=e.clientX;drag.lt=now}   // select screen: spin only, remember the fling speed
   else cam.el=Math.max(-1.5,Math.min(1.5,drag.el+dy*0.008));draw()});
 cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);if(MASC.grab){mascotRelease();return}if(pinch){if(PT.size<2)pinch=null;drag=null;return}const d=drag;drag=null;
