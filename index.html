@@ -450,7 +450,7 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
 // the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
 // Grabs are ignored while a whole-body trick plays (IDLE_BODY).
 const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
-const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.4,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull']);
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.6,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull']);
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
 function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
 // screen right and up at the brain, for gaze paths that read on screen
@@ -498,12 +498,15 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     if(E&&env>0){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s2;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}
   else if(a==='skull'&&SK[S.brain]){   // Matt (Jan 2027): the skull bones fly in (an explosion in reverse) and clack into place until he is encased; he looks
     // up at his new helmet, shakes, and the bones blow off again
-    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoidL','sphenoidR','frontal'];IDLE.skull=bones.map(bn=>{
-      const i=Math.max(0,order.indexOf(bn.name)),s0=.12*i,u=clamp01((t-s0)/.8);let f,ang;
-      if(t<4.55){f=Math.pow(1-u,2.2)*120;ang=bn.spin*Math.pow(1-u,2);const lt=t-s0-.8;if(lt>=0&&lt<.16)f-=1.6*Math.sin(Math.PI*lt/.16);   // lands with a little press
+    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoidL','sphenoidR','frontal'];
+    // Matt: the bones come in from fully off screen: each flies along its outward direction flattened onto the screen plane, from well past the stage edge
+    const ce=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],fv=v3.nrm(v3.sub(cam.ctr,ce)),far=cam.dist*1.4;
+    IDLE.skull=bones.map(bn=>{let sd=v3.sub(bn.dir,v3.mul(fv,v3.dot(bn.dir,fv)));sd=v3.len(sd)<.2?[0,1,0]:v3.nrm(sd);
+      const i=Math.max(0,order.indexOf(bn.name)),s0=.12*i,u=clamp01((t-s0)/1);let f,ang;
+      let off;if(t<4.55){const g=Math.pow(1-u,2.2);f=g*far;ang=bn.spin*Math.pow(1-u,2);off=v3.add(v3.mul(sd,f),v3.mul(bn.dir,-1.6*(t-s0-1>=0&&t-s0-1<.16?Math.sin(Math.PI*(t-s0-1)/.16):0)));   // lands with a little press
         if(u>=1&&!IDLE.st['k'+i]){IDLE.st['k'+i]=1;blip(260+45*i,.05,'square',.025);MASC.joltV+=1.1}}
-      else{const e=clamp01((t-4.55)/1.2);f=e*e*380;ang=-bn.spin*e*e*1.5;if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}}
-      return M4.mul(M4.tr(v3.mul(bn.dir,f)),M4.about(bn.c,M4.rot(bn.ax,ang)))});
+      else{const e=clamp01((t-4.55)/1.2);off=v3.mul(sd,e*e*far*1.3);ang=-bn.spin*e*e*1.5;if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}}
+      return M4.mul(M4.tr(off),M4.about(bn.c,M4.rot(bn.ax,ang)))});
     if(t>4.2&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.7}}
     if(E&&t>1.7&&t<4.3){const[sx,up]=scrAxes(),k=Math.sin(Math.PI*clamp01((t-1.7)/2.6)),g=Math.sin((t-1.7)*2.4);   // peeks up at the skull, glancing side to side
       IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*g)))),E.rest,55)}}

@@ -33,6 +33,7 @@ pts = np.concatenate(pts)
 lo, hi = pts.min(0), pts.max(0); C = (lo + hi) / 2; C[2] -= 4        # a little low, so the vault is not too tall
 eyes = np.array(json.loads(re.search(r'for\(const c of (\[\[.*?\]\])\)EYES\.list', html).group(1)), float)
 EYE_R = float(re.search(r'EYE_R=([\d.]+)', html).group(1))
+EZ = float(np.mean([(e - C)[2] / np.linalg.norm(e - C) for e in eyes]))   # orbits' mid-height, as a direction from the centre
 
 # icosphere
 def icosphere(n):
@@ -83,11 +84,16 @@ def bone(u):
         v = e - C; dist = np.linalg.norm(v)
         if np.dot(u, v / dist) > np.cos(np.arcsin(min(.99, (EYE_R + 5) / dist)) + .05): return None
     w = .022 * np.sin(38 * az) + .012 * np.sin(91 * az + 1)
+    # the frontal bone only roofs the orbits: below the orbits' mid-height at the front (zygomatic, maxilla, nasal and ethmoid
+    # territory, not modelled) is left open
+    if y > .4 and z < EZ and not (ax > .5 and y < .62): return None
+    side = 'R' if x > 0 else 'L'
+    # greater wing of the sphenoid: the temple, in front of the temporal squama and below the frontal and parietal bones
+    # (pterion above it); checked before the frontal bone, which stops at the sphenofrontal suture
+    if ax > .5 and z < .06 + .3 * w and .1 < y < .62 + w: return 'sphenoid' + side
     if y > .34 - .26 * z + w: return 'frontal'
     if y < -.5 - .1 * z + w: return 'occipital'
-    side = 'R' if x > 0 else 'L'
-    if ax > .35 and z < .2 - .45 * y * y + .6 * w:
-        return ('sphenoid' if y > .2 else 'temporal') + side
+    if ax > .35 and z < .24 - 1.1 * (y + .15) ** 2 + .6 * w and y <= .1: return 'temporal' + side   # squama: an arched squamosal suture
     return 'parietal' + side
 
 lab = [bone(U[T[f]].mean(0) / np.linalg.norm(U[T[f]].mean(0))) for f in range(len(T))]
