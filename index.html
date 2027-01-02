@@ -335,7 +335,7 @@ function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='
 var MASC={T:0,ctr0:null,yaw:0,spin:0,grab:null,def:null,eye:[[0,0,0],[0,0,0]],eyeV:[[0,0,0],[0,0,0]],taut:[0,0],
   shake:{t:9,a:0},rip:{t:9,a:0},delay:0,wince:0,surp:0,surpV:0,jolt:0,joltV:0,brow:{},glare:null,wantSpread:false,eyeOff:[[0,0,0],[0,0,0]],
   Mx:null,   // per-draw model matrices (lh, rh, mid = eyes and optic apparatus): identity except during idle animations
-  busy(){return !!(this.grab||this.glare||this.def||this.delay>0||this.shake.t<1.2||this.rip.t<1.4||Math.abs(this.surp)>.01||this.eye.some(o=>v3.len(o)>.05))}};
+  busy(){return !!(this.grab||this.glare||this.pendShiver||this.pend||this.def||this.delay>0||this.shake.t<1.2||this.rip.t<1.4||Math.abs(this.surp)>.01||this.eye.some(o=>v3.len(o)>.05))}};
 // 4x4 column-major matrices for the idle animations (rigid: rotations and translations)
 const M4={I:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
   mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let t=0;for(let k=0;k<4;k++)t+=a[k*4+r]*b[c*4+k];o[c*4+r]=t}return o},
@@ -374,7 +374,7 @@ function mascotMove(e){const M=MASC,g=M.grab,q=g.kind==='eye'?eyeClamp(e,g):[e.c
 function mascotRelease(){const M=MASC,g=M.grab;M.grab=null;cv.classList.remove('grabbing');if(!g)return;
   if(g.kind==='eye'){const far=v3.len(M.eye[g.k]);if(far>6){const f=Math.min(1,far/70);M.delay=.12;M.pend={surp:10*f,jolt:9*f,shake:.55+.5*f,rip:.6+.4*f};blip(180+240*f,.12,'triangle',.05)}}
   else{M.glare={t:0,dur:1.55,p:g.A};blip(240,.07,'sine',.03)}}   // Matt: look at the pulled gyrus indignantly first (eyes stay within their field of view), then shiver
-function mascotReset(){const M=MASC;M.glare=null;M.wantSpread=false;M.grab=null;M.def=null;M.eye=[[0,0,0],[0,0,0]];M.eyeV=[[0,0,0],[0,0,0]];M.shake.t=M.rip.t=9;M.delay=0;M.pend=null;M.pendShiver=false;
+function mascotReset(){const M=MASC;M.glare=null;M.flung=0;M.wantDizzy=false;M.wantSpread=false;M.grab=null;M.def=null;M.eye=[[0,0,0],[0,0,0]];M.eyeV=[[0,0,0],[0,0,0]];M.shake.t=M.rip.t=9;M.delay=0;M.pend=null;M.pendShiver=false;
   M.wince=M.surp=M.surpV=M.jolt=M.joltV=0;if(M.ctr0)cam.ctr=M.ctr0.slice();if(S.H.lh&&S.H.lh.D&&spT)applySpread(0,true);for(const s of['lh','rh'])if(S.H[s]&&S.H[s].mq)mqRestore(S.H[s])}
 function spring(x,v,k,c,dt){for(let i=0;i<x.length;i++){const n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;for(let j=0;j<n;j++){v[i]+=(-k*x[i]-c*v[i])*h;x[i]+=v[i]*h}}}
 // brow weights: cortex just above and behind each globe (orbital surface, frontal pole), lit by distance from the eye
@@ -394,7 +394,7 @@ function mascotCompose(){const M=MASC;for(const s of['lh','rh']){const h=S.H[s];
   gl.bindBuffer(gl.ARRAY_BUFFER,h.bP);gl.bufferData(gl.ARRAY_BUFFER,O,gl.DYNAMIC_DRAW)}}
 function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=M.T;
   // a fling spins it; once that dies down it turns back to face the player
-  if(!drag){M.yaw+=M.spin*dt;M.spin*=Math.exp(-dt*1.6);if(Math.abs(M.spin)<.08){const tgt=Math.round(M.yaw/(2*Math.PI))*2*Math.PI;M.yaw+=(tgt-M.yaw)*(1-Math.exp(-dt*.9))}}
+  if(!drag){M.yaw+=M.spin*dt;M.flung=(M.flung||0)+Math.abs(M.spin*dt);if(Math.abs(M.spin)<1&&M.flung>0){if(M.flung>1.1*Math.PI)M.wantDizzy=true;M.flung=0}M.spin*=Math.exp(-dt*1.6);if(Math.abs(M.spin)<.08){const tgt=Math.round(M.yaw/(2*Math.PI))*2*Math.PI;M.yaw+=(tgt-M.yaw)*(1-Math.exp(-dt*.9))}}
   // float: slow sway, a gentle nod down (basal surface) and up (dorsal), and a bob
   // Matt: a Lakitu float. Stays pointed at the player; a quicker, bigger vertical bob with a springy shape (snappy at the bottom,
   // a hang at the top), a little nose-dip that follows the bob, and only a faint sway. Lift varies slowly so it never looks mechanical.
@@ -422,14 +422,14 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
   const mid=IDLE.mid||M4.I();M.Mx={mid,lh:IDLE.hemi.lh?M4.mul(mid,IDLE.hemi.lh):mid,rh:IDLE.hemi.rh?M4.mul(mid,IDLE.hemi.rh):mid};
   const E=EY[S.brain];if(E)for(let k=0;k<2;k++){const hm=IDLE.hemi[E.c[k][0]>0?'lh':'rh'];M.eyeOff[k]=hm?v3.sub(M4.app(hm,E.c[k]),E.c[k]):[0,0,0]}
   // shiver: a ripple through the Sylvian fissures
-  if(S.H.lh.D){const rt=M.rip.t;if(rt<1.4){M.ripOn=true;applySpread(M.rip.a*.22*Math.exp(-rt*3.4)*(1-Math.cos(rt*19))/2,true)}else if(M.ripOn){M.ripOn=false;applySpread(0,true)}}
+  if(S.H.lh.D&&IDLE.a!=='spread'){const rt=M.rip.t;if(rt<1.4){M.ripOn=true;applySpread(M.rip.a*.22*Math.exp(-rt*3.4)*(1-Math.cos(rt*19))/2,true)}else if(M.ripOn){M.ripOn=false;applySpread(0,true)}}
   mascotCompose()}
 // idle animations on the select screen every 8-14 s (Matt, Jan 2027): Sylvian stretch, eye bulge, open like a book (the medial surfaces ripple
 // at the player), spin and get dizzy (eyes roll, stars), a light backflip, hemispheres drift apart and back, eye roll, show the belly and wave with
 // the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
 // Grabs are ignored while a whole-body trick plays (IDLE_BODY).
 const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
-const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,dizzy:4.4,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','dizzy','flip','drift','belly']);
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly']);
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
 function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
 // screen right and up at the brain, for gaze paths that read on screen
@@ -452,10 +452,11 @@ function idleStart(a){IDLE.a=a;IDLE.t=0;IDLE.last=a;IDLE.st={};
   if(a==='belly'){const v=v3.nrm([Math.sin(cam.az),0,Math.cos(cam.az)]);IDLE.st.ax=v3.nrm(v3.cross([0,-1,0],v))}   // tips the underside toward the camera
   if(a==='flip')blip(330,.06,'sine',.03);if(a==='book')blip(260,.08,'sine',.025);if(a==='belly')blip(520,.07,'sine',.025)}
 function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
+  if(!IDLE.a&&MASC.wantDizzy&&!MASC.grab){MASC.wantDizzy=false;idleStart('woozy')}   // after a hard fling, dizzy while he turns back
   if(!IDLE.a){if(MASC.busy())return;
     if(MASC.wantSpread&&S.H.lh.D){MASC.wantSpread=false;idleStart('spread')}
     else{MASC.wantSpread=false;IDLE.next-=dt;if(IDLE.next>0)return;
-      const pool=['spread','bulge','book','dizzy','flip','drift','roll','belly'].filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
+      const pool=['spread','bulge','book','spin','spin2','flip','drift','roll','belly'].filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
   IDLE.t+=dt;const a=IDLE.a,t=IDLE.t,D=IDLE_DUR[a],u=Math.min(1,t/D),B=igBox(),C=B.c,E=EY[S.brain];
   IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
   if(a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
@@ -465,11 +466,14 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     for(const s of['lh','rh']){const m=igMed(S.H[s]);IDLE.hemi[s]=M4.about([m.xm,C[1],B.lo[2]],M4.rot([0,1,0],s==='lh'?th:-th))}
     const env=Math.sin(Math.PI*clamp01((t-.3)/1.9)),k=2*Math.PI/34;
     IDLE.def={on:h=>env>.01,fn(h,O){const m=igMed(h),P=baseQ(h);for(let j=0;j<m.idx.length;j++){const i=3*m.idx[j];O[i]+=m.dir*2.6*env*m.w[j]*Math.sin(k*(P[i+2]-B.lo[2])-12*t)}}}}
-  else if(a==='dizzy'){   // one quick spin with a hop, then a woozy wobble: the eyes roll round and stars circle over its head
-    if(t<1.2){const s=t/1.2;IDLE.mid=M4.mul(M4.tr([0,11*Math.sin(Math.PI*s),0]),M4.about(C,M4.rot([0,1,0],2*Math.PI*ease(s))))}
-    else{const s=t-1.2,env=Math.min(1,s/.3)*(1-ease((s-2.4)/.8)),w=5.2;if(!IDLE.st.w){IDLE.st.w=1;blip(880,.05,'sine',.02)}
-      IDLE.mid=M4.about(C,M4.rot([Math.cos(w*s),0,Math.sin(w*s)],.11*env));IDLE.stars=env;
-      if(E){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}}
+  else if(a==='spin'){   // Matt: one spin is just a spin (a hop, no dizziness)
+    const k=t/D;IDLE.mid=M4.mul(M4.tr([0,11*Math.sin(Math.PI*k),0]),M4.about(C,M4.rot([0,1,0],2*Math.PI*ease(k))))}
+  else if(a==='spin2'||a==='woozy'){   // two spins with momentum: the third turn slows and settles back facing the player while he gets dizzy; woozy: the dizzy part alone (after a hard fling)
+    let ang=0,hop=0,dz0=0;if(a==='spin2'){const T3=3.7,k=Math.min(1,t/T3);ang=6*Math.PI*(1-Math.pow(1-k,3));hop=t<1.1?12*Math.sin(Math.PI*t/1.1):0;dz0=1}
+    const s2=t-dz0,env=clamp01(s2/.4)*(1-ease((s2-(D-dz0-.9))/.9)),w=5.2;
+    if(env>0&&!IDLE.st.w){IDLE.st.w=1;blip(880,.05,'sine',.02)}
+    IDLE.mid=M4.mul(M4.tr([0,hop,0]),M4.mul(M4.about(C,M4.rot([Math.cos(w*s2),0,Math.sin(w*s2)],.11*env)),M4.about(C,M4.rot([0,1,0],ang))));IDLE.stars=env;
+    if(E&&env>0){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s2;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}
   else if(a==='flip'){   // crouch, a light hop with a backflip (nose up and over), land with a little bounce
     let y=0,th=0;if(t<.22)y=-4*Math.sin(Math.PI*t/.22);else if(t<1.22){const s=t-.22;y=40*4*s*(1-s);th=-2*Math.PI*ease(s)}
     else{const s=t-1.22;y=s<.35?-3.5*Math.sin(Math.PI*s/.35):0;if(!IDLE.st.l){IDLE.st.l=1;blip(200,.08,'sine',.035)}}
