@@ -116,6 +116,12 @@ h2:first-child{margin-top:0}
 #tipsBtn{z-index:3;position:absolute;right:10px;bottom:10px;min-height:32px;width:32px;padding:0;border-radius:50%;font-weight:800}
 .lobby .stage::before{opacity:calc(var(--fire,0)*.55)}.stage.hot::before{opacity:1;animation:glow 1.7s ease-in-out infinite alternate}@keyframes glow{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
 #embers,#stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* secret emote menu (Matt, Jan 2027): a faint dot at the top right of the stage on the select screen */
+#emoBtn{display:none;position:absolute;top:10px;right:10px;width:14px;height:14px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--tint,#8fd);opacity:.14;cursor:pointer;z-index:6;transition:opacity .2s,transform .2s}
+#emoBtn:hover,#emoBtn.on{opacity:.75;transform:scale(1.25)}.lobby #emoBtn{display:block}
+#emo{position:absolute;top:32px;right:8px;z-index:6;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(10,14,30,.72);backdrop-filter:blur(6px);box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#emo[hidden]{display:none}#emo button{min-height:0;padding:4px 10px;font-size:12px;border-radius:999px;text-align:left;white-space:nowrap}
+#emo button:disabled{opacity:.35}
 .note{color:var(--mut);font-size:13px;margin:6px 0}
 .big{font-size:28px;font-weight:800;margin:4px 0}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}.choices button{font-size:13px;min-height:40px;text-align:left}
@@ -184,7 +190,7 @@ input[type=range]{width:100%}
 <main class="wrap">
   <aside class="side" id="side"></aside>
   <section class="stage" id="stage">
-    <div class="pedestal" aria-hidden="true"></div><canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="stars" aria-hidden="true"></canvas><canvas id="mr" hidden aria-label="MRI slice"></canvas>
+    <div class="pedestal" aria-hidden="true"></div><canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="stars" aria-hidden="true"></canvas><button id="emoBtn" title="" aria-label="Emotes"></button><div id="emo" hidden></div><canvas id="mr" hidden aria-label="MRI slice"></canvas>
     <div class="mtools" id="mtools" hidden><div class="seg" id="mPlane"><button data-v="ax">Axial</button><button data-v="cor">Coronal</button><button data-v="sag">Sagittal</button></div><label class="spread">Slice <span id="mNum"></span><input type="range" id="mSl" min="0" max="1" value="0"></label></div>
     <div class="mscout" id="mScout" hidden><canvas id="mScC" title="Where this slice is. Tap or drag to move it."></canvas><div class="mside" id="mSide"></div></div>
     <div class="views" id="views"><button data-v="lat">Lateral</button><button data-v="med">Medial</button><button data-v="sup">Top</button><button data-v="inf">Bottom</button><button data-v="ant">Front</button><button data-v="post">Back</button></div>
@@ -521,9 +527,17 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     IDLE.def={on:h=>h.s==='lh'&&env>.001,fn(h,O){const m=igTemp(h),P=baseQ(h),hx=m.hinge[0],hz=m.hinge[2];for(let j=0;j<m.idx.length;j++){const i=3*m.idx[j],an=th*m.w[j],c=Math.cos(an),sn=Math.sin(an),dx=P[i]-hx,dz=P[i+2]-hz;
       O[i]+=hx+dx*c+dz*sn-P[i];O[i+2]+=hz-dx*sn+dz*c-P[i+2]}}}}   // turns about a vertical axis at the hinge, so the pole swings out
   if(u>=1){idleEnd();IDLE.next=8+6*Math.random()}}
-function idleEnd(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.skull=null;IDLE.bulge=0;IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
+function idleEnd(){if(S.stage!=='setup'&&$('emo')&&!$('emo').hidden)emoMenu(false);if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.skull=null;IDLE.bulge=0;IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
   MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};MASC.eyeOff=[[0,0,0],[0,0,0]]}
 function idleStop(){idleEnd();IDLE.next=6}
+// the secret emote menu: every idle on demand (names are placeholders for Matt)
+const EMOTES=[['spread','Sylvian stretch'],['bulge','Eye bulge'],['book','Open book'],['spin','Spin'],['spin2','Double spin'],['woozy','Dizzy'],['flip','Backflip'],['drift','Drift apart'],['roll','Eye roll'],['belly','Belly wave'],['skull','Skull']];
+function emoMenu(open){const m=$('emo'),b=$('emoBtn');open=open??m.hidden;m.hidden=!open;b.classList.toggle('on',open);if(!open)return;
+  m.innerHTML=EMOTES.map(([k,n])=>`<button data-k="${k}"${(k==='spread'&&!(S.H.lh&&S.H.lh.D))||(k==='skull'&&!SK[S.brain])?' disabled':''}>${n}</button>`).join('')}
+$('emoBtn').onclick=e=>{e.stopPropagation();emoMenu()};
+$('emo').addEventListener('pointerdown',e=>e.stopPropagation());
+$('emo').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k||!S.H.lh||!S.H.lh.vao||S.stage!=='setup')return;e.stopPropagation();
+  if(MASC.grab)return;idleStop();idleStart(k);IDLE.next=10};
 // dizzy stars: a little ring of stars circling over the head
 const stc=$('stars'),stx=stc.getContext('2d');
 function stars(){const on=IDLE.stars>0&&S.stage==='setup',d=devicePixelRatio||1;if(!on){if(stc.width)stc.width=0;return}
