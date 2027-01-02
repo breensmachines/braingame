@@ -11,7 +11,11 @@ extra meshes (see below).
 Placed on the 7T brain with the same affine as the globes (tools/build_eyes.py).
 window.__SKULL = {pg: {bones: [{name, v, f, e}]}, edlow: {...}}
   v  deflated Int16 xyz /50 mm (page world), f deflated Uint32 faces, e deflated Uint8 per vertex: 255 = on a suture or edge
-Usage: python3 tools/build_skull.py /path/to/breensmachines/brain
+The sphenoid's body (pre- and postsphenoid), lesser wings (orbitosphenoids) and pterygoid processes come from Matt's segmented
+reference skull (his private Skull Base Playground, Pediatric Bones: labels 20, 21, 23/29 and 24/30), decimated and scaled to this
+skull; its greater wings are the shell's. That file is not in this repo: pass it as the second argument, an .npz with the parts'
+vertices (mm; x left, y superior, z anterior) and faces as '<label>' and 'f<label>'. Without it the build stops.
+Usage: python3 tools/build_skull.py /path/to/breensmachines/brain /path/to/peds_sphenoid.npz
 """
 import sys, os, re, json, base64
 import numpy as np
@@ -21,6 +25,7 @@ from common import load_surface, load_key, native_to_aligned, pack, DATA
 from playground import load_playground
 
 brain = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(DATA), '..', 'brain')
+PEDS = sys.argv[2] if len(sys.argv) > 2 else None        # reference sphenoid parts (see the docstring)
 html = open(os.path.join(brain, 'index.html')).read()
 world = lambda X: np.stack([-X[:, 0], X[:, 2], X[:, 1]], 1)          # RAS -> page world (x left, y up, z forward)
 
@@ -116,7 +121,7 @@ def bone(u):
         if not (lat and z > EZ - .14) and not (ax > .5 and y < .62): return None
         if lat and z > EZ - .14: return 'frontal'
     # greater wing of the sphenoid: the temple, in front of the temporal squama and below the frontal and parietal bones (pterion above)
-    if ax > .5 and z < .06 + .3 * w and .1 < y < .62 + w: return 'sphenoid'
+    if ax > .5 and z < -.02 + .3 * w and .12 < y < .56 + w: return 'sphenoid'   # its temporal surface is a modest patch, the pterion above it
     if y > .34 - .26 * z + w: return 'frontal'
     if y < -.5 - .1 * z + w: return 'occipital'
     if ax > .35 and z < .24 - 1.1 * (y + .15) ** 2 + .6 * w and y <= .1: return 'temporal' + side   # squama: an arched squamosal suture
@@ -207,17 +212,32 @@ for sgn, sd in ((1, 'R'), (-1, 'L')):
     root = shell([sgn * .93, .0, -.36], -2)
     zp = [root, root + [sgn * 3.5, 7, -1.5], root + [sgn * 5, 16, -3], root + [sgn * 5, 25, -4]]
     EXTRA['temporal' + sd].append(sweep(zp, [5, 4.6, 4.2, 3.6], [2.2, 2, 1.8, 1.6], up=(0, 0, 1)))
-    # pterygoid process of the sphenoid, from where the body meets the greater wing: a broad lateral plate flaring out and back,
-    # a narrow medial plate ending in the hamulus
-    top = shell([sgn * .16, .12, -.98], -3)
-    lat = top + [sgn * 5, 0, 0]; med = top + [sgn * -1, 2, 0]
-    EXTRA['sphenoid'].append(sweep([lat, lat + [sgn * 3, -3, -12], lat + [sgn * 6, -6, -22]], [8, 8, 6], [1.3, 1.3, 1.1], up=(0, 1, 0)))
-    EXTRA['sphenoid'].append(sweep([med, med + [0, -1, -13], med + [0, 1, -23], med + [sgn * 1.5, 3, -26]], [5, 4.5, 3, 1.5], [1.2, 1.2, 1.1, 1.2], up=(0, 1, 0)))
     # occipital condyle beside the foramen magnum
     cpos = shell(nrm(FM + np.array([sgn * .28, .14, 0])), -1)
     EXTRA['occipital'].append(blob(cpos, [np.array([sgn * 5., 0, 0]), np.array([0, 10., 1.5]), np.array([0, 0, 5.])]))
 
-EXTRA['sphenoid'].append(blob(shell([0, .06, -1.], -8), [np.array([13., 0, 0]), np.array([0, 12., 0]), np.array([0, 0, 9.])]))   # body (sinus)
+# the sphenoid's body, lesser wings (orbitosphenoids) and pterygoid processes from the reference skull (see the docstring)
+def decimate(P, F, cell):
+    """vertex clustering on a grid: average the vertices in each cell, drop collapsed faces"""
+    key = np.floor(P / cell).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel()
+    n = inv.max() + 1; V = np.zeros((n, 3)); np.add.at(V, inv, P); V /= np.bincount(inv, minlength=n)[:, None]
+    G = inv[F]; ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2]); G = G[ok]
+    G = np.unique(np.sort(G, 1), axis=0, return_index=True)[1]; G = inv[F][ok][np.sort(G)]
+    used = np.unique(G); remap = -np.ones(n, np.int64); remap[used] = np.arange(len(used)); return V[used], remap[G]
+if not PEDS: sys.exit('build_skull.py needs the reference sphenoid parts (.npz) as its second argument; see the docstring')
+ref = np.load(PEDS)
+part = lambda k: (ref[str(k)].astype(float), ref['f' + str(k)].astype(np.int64))
+xm = np.mean([part(k)[0][:, 0].mean() for k in (23, 29, 24, 30)])                 # midline from the paired parts
+span_ref = max(abs(part(k)[0][:, 0] - xm).max() for k in (22, 28))                 # greater wing tip to midline
+sph_out = np.array([C + U[v] * Rout[v] for f in range(len(T)) if lab[f] == 'sphenoid' for v in T[f]])
+scale = .72 * abs(sph_out[:, 0] - C[0]).max() / span_ref   # the shell's temples sit wider than a real sphenoid's wing tips (it wraps the brain, not a skull), so about 0.7 of the wing-to-wing ratio
+body = np.concatenate([part(20)[0], part(21)[0]]); bc = body.mean(0)
+target = shell([0, .1, -1.], -8)                                                    # the body under the floor, between the temporal lobes
+to_ras = lambda X: target + scale * np.stack([-(X[:, 0] - xm), X[:, 2] - bc[2], X[:, 1] - bc[1]], 1)   # ref (x left, y sup, z ant) -> RAS
+for k in (20, 21, 23, 29, 24, 30):
+    V, Fk = decimate(*part(k), 1.1)
+    EXTRA['sphenoid'].append((to_ras(V), Fk))
+print('reference sphenoid scale', round(scale, 2))
 
 def with_extra(nm, V, F, E):
     for (v, f) in EXTRA[nm]:
