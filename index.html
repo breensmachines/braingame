@@ -599,7 +599,7 @@ function setup(){S.stage='setup';S.cur=null;QZ.q=null;dispUI();S.check=false;hud
   <div class="row"><input type="checkbox" id="hLobe" ${S.hints.lobe?'checked':''} ${S.level==='lobes'?'disabled':''}><label for="hLobe">Lobe colours</label></div>
   <div class="row"><input type="checkbox" id="hOut" ${S.hints.outline?'checked':''}><label for="hOut">Outlines of every target</label></div>
 `;
-  const bind=(id,k)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;if(k==='hemi'){S.disp='both';dispUI();fit();view('lat')}setup();colours()};
+  const bind=(id,k)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;if(k==='hemi'){S.disp='both';dispUI();fit();view('lat');if(document.body.classList.contains('lobby'))lobbyFit()}setup();colours()};
   bindBrain();if($('gMode'))bind('gMode','mode');else $('qType').onclick=qTypeClick;if($('gFocus'))bind('gFocus','focus');$('gTol').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tol=+b.dataset.v;setup();colours()};bind('gRun','run');bind('gLevel','level');bind('gHemi','hemi');
   $('gPreset').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=b.dataset.v;S.hints={lobe:p!=='hard',depth:true,outline:p==='easy'};setup();colours()};
   $('hLobe').onchange=e=>{S.hints.lobe=e.target.checked;colours()};$('hOut').onchange=e=>{S.hints.outline=e.target.checked;colours()};
@@ -623,7 +623,10 @@ function showDiff(){const d=difficulty();S.heat=d;const r=RANKS.find(x=>d<x[0])[
   $('diff').innerHTML=`<span>Difficulty</span><b>${r}</b><div class="meter">${Array.from({length:12},(_,i)=>`<i class="${i<n?'on':''}" style="color:rgb(${heatRGB(i/11)})"></i>`).join('')}</div>`;
   document.documentElement.style.setProperty('--tint',`rgb(${c})`);$('stage').style.setProperty('--heat',d.toFixed(2));$('stage').classList.toggle('hot',d>=.86);$('stage').style.setProperty('--fire',Math.max(0,Math.min(1,(d-.55)/.31)).toFixed(2))}
 // the select-screen brain starts facing the player (zoom fitted to the side view, the widest, so it never overflows as it turns)
-function faceUser(){if(!S.H.lh||!S.H.lh.vao)return;cam.el=.12;cam.az=Math.PI/2;frame();cam.az=0;try{MASC.yaw=0;MASC.spin=0}catch(e){}draw()}
+// select screen zoom: fit the side view and the turned rest poses (3/4 either way, straight on), so nothing, the far globe included when only one
+// hemisphere is shown, runs off the stage as he turns and bobs
+function lobbyFit(){const az=cam.az,el=cam.el;cam.el=.12;let d=0;for(const a of[Math.PI/2,0,.5,-.5]){cam.az=a;frame();d=Math.max(d,cam.dist)}cam.dist=d*1.06;cam.az=az;cam.el=el}
+function faceUser(){if(!S.H.lh||!S.H.lh.vao)return;lobbyFit();cam.el=.12;cam.az=0;try{MASC.yaw=0;MASC.spin=0}catch(e){}draw()}
 function lobby(on){if(!on){idleStop();mascotReset()}if(document.body.classList.contains('lobby')===on)return;document.body.classList.toggle('lobby',on);if(!on)document.documentElement.style.setProperty('--tint','rgb(90,168,255)');requestAnimationFrame(()=>{if(S.H.lh&&S.H.lh.vao){if(on)faceUser();else{frame();draw()}}})}
 function start(){lobby(false);maybeTour();S.undo=[];S.stage='go';$('stage').classList.remove('hot');view('lat');S.t0=Date.now();if(S.mode==='seed'){S.stage='seed';S.sel=0;S.tool='seed';seedPanel()}else{S.stage='name';S.queue=[];for(const s of shown()){const have=new Set();for(let v=0;v<S.H[s].nv;v++){const t=scored(S.H[s],v);if(t>=0)have.add(t)}for(const t of have)S.queue.push({s,t})}
   S.queue.sort(()=>Math.random()-.5);S.answers=[];S.nstreak=0;S.qi=0;nextName()}colours()}
@@ -1172,7 +1175,7 @@ $('disp').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.disp=b.d
 $('spread').oninput=e=>applySpread(e.target.value/100);
 // the stage changes size when the panel beside or below it does (and on rotation): keep the brain fitted
 {let lw=0,lh=0;new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight;
-  if(lw&&w&&h&&(Math.abs(w-lw)>2||Math.abs(h-lh)>2)&&S.H.lh&&S.H.lh.vao){if(document.body.classList.contains('lobby')){const az=cam.az,el=cam.el;cam.az=Math.PI/2;cam.el=.12;frame();cam.az=az;cam.el=el}else frame()}
+  if(lw&&w&&h&&(Math.abs(w-lw)>2||Math.abs(h-lh)>2)&&S.H.lh&&S.H.lh.vao){if(document.body.classList.contains('lobby'))lobbyFit();else frame()}
   lw=w;lh=h;draw()}).observe(cv)}
 // ---- go
 glInit();eyesLoad();selectBrain(store('braingame-brain')==='edlow'?'edlow':'pg');
