@@ -348,7 +348,9 @@ const M4={I:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
   rot(ax,t){const[x,y,z]=v3.nrm(ax),c=Math.cos(t),s=Math.sin(t),C=1-c;return new Float32Array([c+x*x*C,y*x*C+z*s,z*x*C-y*s,0,x*y*C-z*s,c+y*y*C,z*y*C+x*s,0,x*z*C+y*s,y*z*C-x*s,c+z*z*C,0,0,0,0,1])},
   tr(t){const m=M4.I();m[12]=t[0];m[13]=t[1];m[14]=t[2];return m},
   about(p,R){return M4.mul(M4.tr(p),M4.mul(R,M4.tr([-p[0],-p[1],-p[2]])))},
-  app(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]]}};
+  app(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]]},
+  inv(m){const o=M4.I();o[0]=m[0];o[1]=m[4];o[2]=m[8];o[4]=m[1];o[5]=m[5];o[6]=m[9];o[8]=m[2];o[9]=m[6];o[10]=m[10];   // rigid only
+    for(let r=0;r<3;r++)o[12+r]=-(o[r]*m[12]+o[4+r]*m[13]+o[8+r]*m[14]);return o}};
 MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};
 function mrayAt(cx,cy){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],
   r=cv.getBoundingClientRect(),nx=((cx-r.left)/r.width)*2-1,ny=1-((cy-r.top)/r.height)*2,f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];
@@ -450,7 +452,7 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
 // the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
 // Grabs are ignored while a whole-body trick plays (IDLE_BODY).
 const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
-const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.6,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull']);
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.6,skull2:7,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull','skull2']);
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
 function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
 // screen right and up at the brain, for gaze paths that read on screen
@@ -477,7 +479,7 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
   if(!IDLE.a){if(MASC.busy())return;
     if(MASC.wantSpread&&S.H.lh.D){MASC.wantSpread=false;idleStart('spread')}
     else{MASC.wantSpread=false;IDLE.next-=dt;if(IDLE.next>0)return;
-      const pool=['spread','bulge','book','spin','spin2','flip','drift','roll','belly'].concat(SK[S.brain]?['skull']:[]).filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
+      const pool=['spread','bulge','book','spin','spin2','flip','drift','roll','belly'].concat(SK[S.brain]?['skull','skull2']:[]).filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
   IDLE.t+=dt;const a=IDLE.a,t=IDLE.t,D=IDLE_DUR[a],u=Math.min(1,t/D),B=igBox(),C=B.c,E=EY[S.brain];
   IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;IDLE.skull=null;
   if(a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
@@ -510,6 +512,37 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     if(t>4.2&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.7}}
     if(E&&t>1.7&&t<4.3){const[sx,up]=scrAxes(),k=Math.sin(Math.PI*clamp01((t-1.7)/2.6)),g=Math.sin((t-1.7)*2.4);   // peeks up at the skull, glancing side to side
       IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*g)))),E.rest,55)}}
+  else if(a==='skull2'&&SK[S.brain]){   // Matt (Jan 2027): the sphenoid swoops up from under the skull and gooses him in the backside; he leaps, lands
+    // on the sphenoid, the other bones fly in from off screen around him, and he shakes them all off
+    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','frontal'],[sx,up]=scrAxes(),
+      ce=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],fv=v3.nrm(v3.sub(cam.ctr,ce)),far=cam.dist*1.4,
+      T0=2.25,TOFF=5.5;
+    // his leap: up and nose-up when goosed, then down onto the sphenoid with a little squash
+    let y=0,ang=0,zf=0;if(t>.92&&t<1.35){const k=ease((t-.92)/.43);y=34*Math.sin(k*Math.PI/2);zf=6*k}else if(t>=1.35&&t<2.05){const k=(t-1.35)/.7;y=34*(1-k*k);zf=6*(1-k)}
+    else if(t>=2.05&&t<2.35)y=-3*Math.sin(Math.PI*(t-2.05)/.3);if(t>.92&&t<2.05)ang=-.32*Math.sin(Math.PI*(t-.92)/1.13);
+    IDLE.mid=M4.mul(M4.tr([0,y,zf]),M4.about(C,M4.rot([1,0,0],ang)));const Minv=M4.inv(IDLE.mid);
+    if(t>.92&&!IDLE.st.g){IDLE.st.g=1;blip(880,.12,'triangle',.04);blip(1320,.08,'sine',.02)}
+    if(t>2.05&&!IDLE.st.l){IDLE.st.l=1;blip(120,.09,'square',.035);MASC.joltV+=1.5}
+    if(t<.1&&!IDLE.st.w){IDLE.st.w=1;blip(200,.15,'sawtooth',.015)}
+    IDLE.bulge=t>.92&&t<1.8?Math.sin(Math.PI*(t-.92)/.88)*1.1:0;IDLE.brow=t>.92&&t<2.2?.9*Math.sin(Math.PI*(t-.92)/1.28):0;
+    IDLE.skull=bones.map(bn=>{let sd=v3.sub(bn.dir,v3.mul(fv,v3.dot(bn.dir,fv)));sd=v3.len(sd)<.2?[0,1,0]:v3.nrm(sd);let off=[0,0,0],rx=0,ang2=0;
+      if(bn.name==='sphenoid'){   // world placement (undoing his leap, so it stays put while he lands on it)
+        if(t<TOFF){const P0=v3.mul(up,-far),Pc=[0,-55,-5],P1=[0,16,-42];   // up from straight below, curling back to his backside
+          if(t<.92){const e=1-Math.pow(1-t/.92,2),a1=(1-e)*(1-e),b1=2*(1-e)*e,c1=e*e;off=[0,1,2].map(i=>a1*P0[i]+b1*Pc[i]+c1*P1[i]);rx=.6*(1-e)}
+          else if(t<1.2){off=v3.add(P1,[0,4*Math.sin(Math.PI*(t-.92)/.28),0]);rx=-.2}
+          else if(t<1.95){const k=ease((t-1.2)/.75);off=v3.mul(P1,1-k);rx=-.2*(1-k)}
+          return M4.mul(Minv,M4.mul(M4.tr(off),M4.about(bn.c,M4.rot([1,0,0],rx))))}
+      }else if(t<TOFF){const i=Math.max(0,order.indexOf(bn.name)),s0=T0+.11*i,u=clamp01((t-s0)/.9);
+        off=v3.add(v3.mul(sd,Math.pow(1-u,2.2)*far),v3.mul(bn.dir,-1.6*(t-s0-.9>=0&&t-s0-.9<.16?Math.sin(Math.PI*(t-s0-.9)/.16):0)));ang2=bn.spin*Math.pow(1-u,2);
+        if(u>=1&&!IDLE.st['k'+i]){IDLE.st['k'+i]=1;blip(260+45*i,.05,'square',.025);MASC.joltV+=1.1}
+        return M4.mul(M4.tr(off),M4.about(bn.c,M4.rot(bn.ax,ang2)))}
+      const e=clamp01((t-TOFF)/1.2);if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}
+      return M4.mul(M4.tr(v3.mul(sd,e*e*far*1.3)),M4.about(bn.c,M4.rot(bn.ax,-bn.spin*e*e*1.5)))});
+    if(t>TOFF-.35&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.8}}
+    if(E){let g=null;if(t>.92&&t<1.9)g=v3.add(v3.mul(up,-.7),v3.mul(fv,.5));               // looks down and back at what goosed him
+      else if(t>=1.9&&t<2.4)g=v3.mul(up,-.6);                                                 // then down at what he landed on
+      else if(t>3.2&&t<TOFF-.4){const k=Math.sin(Math.PI*clamp01((t-3.2)/(TOFF-3.6))),w2=Math.sin((t-3.2)*2.4);g=v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*w2))}
+      if(g)IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,g)),E.rest,55)}}
   else if(a==='flip'){   // crouch, a light hop with a backflip (nose up and over), land with a little bounce
     let y=0,th=0;if(t<.22)y=-4*Math.sin(Math.PI*t/.22);else if(t<1.22){const s=t-.22;y=40*4*s*(1-s);th=-2*Math.PI*ease(s)}
     else{const s=t-1.22;y=s<.35?-3.5*Math.sin(Math.PI*s/.35):0;if(!IDLE.st.l){IDLE.st.l=1;blip(200,.08,'sine',.035)}}
@@ -534,9 +567,9 @@ function idleEnd(){if(S.stage!=='setup'&&$('emo')&&!$('emo').hidden)emoMenu(fals
   MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};MASC.eyeOff=[[0,0,0],[0,0,0]]}
 function idleStop(){idleEnd();IDLE.next=6}
 // the secret emote menu: every idle on demand (names are placeholders for Matt)
-const EMOTES=[['spread','Sylvian stretch'],['bulge','Eye bulge'],['book','Open book'],['spin','Spin'],['spin2','Double spin'],['woozy','Dizzy'],['flip','Backflip'],['drift','Drift apart'],['roll','Eye roll'],['belly','Belly wave'],['skull','Skull']];
+const EMOTES=[['spread','Sylvian stretch'],['bulge','Eye bulge'],['book','Open book'],['spin','Spin'],['spin2','Double spin'],['woozy','Dizzy'],['flip','Backflip'],['drift','Drift apart'],['roll','Eye roll'],['belly','Belly wave'],['skull','Skull'],['skull2','Sphenoid goose']];
 function emoMenu(open){const m=$('emo'),b=$('emoBtn');open=open??m.hidden;m.hidden=!open;b.classList.toggle('on',open);if(!open)return;
-  m.innerHTML=EMOTES.map(([k,n])=>`<button data-k="${k}"${(k==='spread'&&!(S.H.lh&&S.H.lh.D))||(k==='skull'&&!SK[S.brain])?' disabled':''}>${n}</button>`).join('')}
+  m.innerHTML=EMOTES.map(([k,n])=>`<button data-k="${k}"${(k==='spread'&&!(S.H.lh&&S.H.lh.D))||((k==='skull'||k==='skull2')&&!SK[S.brain])?' disabled':''}>${n}</button>`).join('')}
 $('emoBtn').onclick=e=>{e.stopPropagation();emoMenu()};
 $('emo').addEventListener('pointerdown',e=>e.stopPropagation());
 $('emo').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k||!S.H.lh||!S.H.lh.vao||S.stage!=='setup')return;e.stopPropagation();
