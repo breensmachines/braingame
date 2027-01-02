@@ -337,12 +337,23 @@ const onPlane=(ray,A)=>{const t=v3.dot(v3.sub(A,ray.e),ray.f)/Math.max(1e-6,v3.d
 const baseQ=h=>h.Q||h.P;
 function mascotGrab(e){const M=MASC,ray=mrayAt(e.clientX,e.clientY),E=EY[S.brain];
   if(E)for(const k of eyeSides(E)){const c=v3.add(E.c[k],M.eye[k]),oc=v3.sub(ray.e,c),b=v3.dot(oc,ray.d),q=v3.dot(oc,oc)-(E.r*1.3)**2;   // ray vs globe
-    if(b*b-q>=0&&-b>0){M.grab={kind:'eye',k,A:c,off0:M.eye[k].slice()};cv.classList.add('grabbing');blip(520,.06,'sine',.03);return true}}
+    if(b*b-q>=0&&-b>0){M.grab={kind:'eye',k,A:c,off0:M.eye[k].slice(),px:(q=>[e.clientX-q[0],e.clientY-q[1]])(mproj(c))};cv.classList.add('grabbing');blip(520,.06,'sine',.03);return true}}
   const r=cv.getBoundingClientRect(),hit=pick(e.clientX-r.left,e.clientY-r.top);if(!hit)return false;
   const h=hit.h,Q=baseQ(h),v=hit.v,A=[Q[3*v],Q[3*v+1],Q[3*v+2]],RR=30,idx=[],w=[];
   for(let i=0;i<h.nv;i++){const dx=Q[3*i]-A[0],dy=Q[3*i+1]-A[1],dz=Q[3*i+2]-A[2],d2=dx*dx+dy*dy+dz*dz;if(d2<RR*RR){const q=1-d2/(RR*RR);idx.push(i);w.push(q*q)}}
   M.def={h,idx:Int32Array.from(idx),w:Float32Array.from(w),d:[0,0,0],v:[0,0,0]};M.grab={kind:'brain',A};cv.classList.add('grabbing');blip(300,.08,'sine',.03);return true}
-function mascotMove(e){const M=MASC,g=M.grab,p=onPlane(mrayAt(e.clientX,e.clientY),g.A),raw=v3.sub(p,g.A);
+// world point -> client px on the canvas (from the last drawn frame)
+function mproj(p){const m=S.VP,r=cv.getBoundingClientRect(),x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+  return[r.left+(x/w+1)/2*r.width,r.top+(1-y/w)/2*r.height]}
+// Matt: a pulled eye must stay inside the stage (it looked wrong clipped by the canvas edge): clamp the pointer so the globe's centre keeps
+// its on-screen radius (plus a little for the bob) from every edge
+function eyeClamp(e,g){const E=EY[S.brain],c=v3.add(v3.add(E.c[g.k],MASC.eye[g.k]),[0,0,0]),pc=mproj(c),pt=mproj(v3.add(c,[0,E.r*(1+.4*IDLE.bulge),0])),
+  rp=Math.hypot(pt[0]-pc[0],pt[1]-pc[1])*1.15+8,r=cv.getBoundingClientRect(),ox=g.px[0],oy=g.px[1],
+  cx=Math.min(r.right-rp,Math.max(r.left+rp,e.clientX-ox))+ox,cy=Math.min(r.bottom-rp,Math.max(r.top+rp,e.clientY-oy))+oy;return[cx,cy]}
+// unit screen direction (x right, y up) from the stage centre to the menu panel, re-measured every half second
+let mdT=0,mdV=[0,0];function menuDir(){const now=performance.now();if(now-mdT<500)return mdV;mdT=now;const a=document.getElementById('side'),r=cv.getBoundingClientRect();if(!a)return mdV;
+  const b=a.getBoundingClientRect(),dx=(b.left+b.width/2)-(r.left+r.width/2),dy=(r.top+r.height/2)-(b.top+b.height/2),L=Math.hypot(dx,dy);mdV=L>1?[dx/L,dy/L]:[0,0];return mdV}
+function mascotMove(e){const M=MASC,g=M.grab,q=g.kind==='eye'?eyeClamp(e,g):[e.clientX,e.clientY],p=onPlane(mrayAt(q[0],q[1]),g.A),raw=v3.sub(p,g.A);
   if(g.kind==='eye'){M.eye[g.k]=v3.add(g.off0,raw);M.eyeV[g.k]=[0,0,0];return}
   const L=v3.len(raw),cap=45,soft=L?cap*Math.tanh(L/cap)/L:0;M.def.d=v3.mul(raw,soft);M.def.v=[0,0,0]}   // stretches freely at first, then resists
 function mascotRelease(){const M=MASC,g=M.grab;M.grab=null;cv.classList.remove('grabbing');if(!g)return;
@@ -379,7 +390,9 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
   if(M.pendShiver&&(!M.def||v3.len(M.def.d)<1.5)){M.pendShiver=false;M.shake={t:0,a:.5};M.rip={t:0,a:.5}}
   if(M.delay>0){M.delay-=dt;if(M.delay<=0&&M.pend){const p=M.pend;M.pend=null;M.surpV+=p.surp;M.joltV+=p.jolt;M.shake={t:0,a:p.shake};M.rip={t:0,a:p.rip}}}
   M.shake.t+=dt;M.rip.t+=dt;const st=M.shake.t,shk=st<1.2?M.shake.a*.16*Math.exp(-st*4.2)*Math.sin(st*2*Math.PI*5.5):0,shkE=st<1.2?M.shake.a*.035*Math.exp(-st*5)*Math.sin(st*2*Math.PI*8+1):0;
-  if(!drag){cam.az=M.yaw+sway+shk;cam.el=nod+shkE}
+  // Matt: at rest he looks a little toward the menu (left of the stage on wide screens, below it when stacked): a small head turn, and the eyes lean further
+  const md=menuDir();M.look=M.look||[0,0];for(const i of[0,1])M.look[i]+=(md[i]-M.look[i])*(1-Math.exp(-dt*2));
+  if(!drag){cam.az=M.yaw+sway+shk+.16*M.look[0];cam.el=nod+shkE-.10*M.look[1]}
   // springs: the stretched patch, the eyes (stiff, so they snap back hard), the brows, a jolt of the whole brain
   if(M.def&&!M.grab){spring(M.def.d,M.def.v,240,11,dt);if(v3.len(M.def.d)<.03&&v3.len(M.def.v)<.4){M.def=null}}
   for(let k=0;k<2;k++)if(!(M.grab&&M.grab.kind==='eye'&&M.grab.k===k)){if(v3.len(M.eye[k])>.001||v3.len(M.eyeV[k])>.01)spring(M.eye[k],M.eyeV[k],420,14,dt)}
@@ -673,8 +686,8 @@ const lc=t=>/^(Sylvian|Heschl)/.test(t)?t:t.replace(/^[A-Z][a-z]/,m=>m.toLowerCa
 function qTypeClick(e){const b=e.target.closest('button');if(!b)return;QZ.type=b.dataset.v;store('braingame-pg-type',QZ.type);S.disp='both';dispUI();fit();faceUser();setup();colours()}
 function setupPG(){S.disp='both';hud();$('side').innerHTML=`${brainPick()}<h2>Game</h2>${seg('qType',[['name','Name it'],['find','Find it'],['seed','Seed']],QZ.type)}
   <p class="note">${QZ.type==='name'?'A region lights up; pick its name.':'Click the region you are asked for, on the right side of the brain.'}</p>
-  <h2>Show it on</h2>${seg('qBoard',[['surf','3D surface'],['mri','MRI slices (beta)']],QZ.board)}
-  ${QZ.board==='mri'?'<p class="note"><b>Beta:</b> territories can intermingle in the deep white matter, so trust the cortical ribbon most. Lobes and gyri on the skull-stripped T1, radiological convention (patient\'s right on screen left). Scroll or use the slider to page through slices; switch planes freely. Sulci are not asked here.</p>':''}
+  <h2>Show it on</h2>${seg('qBoard',[['surf','3D surface'],['mri','MRI slices']],QZ.board)}
+  ${QZ.board==='mri'?'<p class="note">Lobes and gyri on the skull-stripped T1, radiological convention (patient\'s right on screen left). Scroll or use the slider to page through slices; switch planes freely. Sulci are not asked here.</p>':''}
   <h2>Level</h2>${seg('qTier',[1,2,3,4,5].map(t=>[String(t),String(t)]),String(QZ.tier))}
   <p class="note"><b>${TIERS[QZ.tier].name}.</b> ${TIERS[QZ.tier].say}</p>
 `;
@@ -952,8 +965,10 @@ let eyT=0;
 function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance.now(),dt=Math.min(.1,(now-(eyT||now))/1000);eyT=now;const{e,d}=camRay(),lim=Math.cos(62*Math.PI/180);
   // yoked: one gaze for both eyes, aimed from the midpoint between them
   const mid=v3.mul(v3.add(E.c[0],E.c[1]),.5),tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(mid,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,mid));
-  if(!d||v3.dot(want,E.rest)<lim)want=E.rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
-  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===E.rest?3:7)));E.cur[0]=g;E.cur[1]=g.slice()
+  let rest=E.rest;if(S.stage==='setup'&&MASC.look){const f=v3.nrm(v3.sub(cam.ctr,e)),sx=v3.nrm(v3.cross(f,[0,1,0])),u=v3.cross(sx,f);   // rest gaze leans toward the menu
+    rest=v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,.22*MASC.look[0]),v3.mul(u,.22*MASC.look[1]))))}
+  if(!d||v3.dot(want,E.rest)<lim)want=rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
+  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===rest?3:7)));E.cur[0]=g;E.cur[1]=g.slice()
   const sides=eyeSides(E),bul=IDLE.bulge,key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|')+sides.join()+bul.toFixed(3)+MASC.eye.map(o=>o.map(x=>x.toFixed(2)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
     for(const k of sides){const z=E.cur[k],c0=E.c[k],R=E.r*(1+.4*bul),c=v3.add(v3.add(c0,MASC.eye[k]),v3.mul(z,E.r*.55*bul)),x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
