@@ -115,7 +115,7 @@ h2:first-child{margin-top:0}
 #orient{position:absolute;inset:auto 8px 48px auto;width:92px;height:92px;pointer-events:none}.lobby #orient,.stage.mri #orient{display:none}
 #tipsBtn{z-index:3;position:absolute;right:10px;bottom:10px;min-height:32px;width:32px;padding:0;border-radius:50%;font-weight:800}
 .lobby .stage::before{opacity:calc(var(--fire,0)*.55)}.stage.hot::before{opacity:1;animation:glow 1.7s ease-in-out infinite alternate}@keyframes glow{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
-#embers{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#embers,#stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .note{color:var(--mut);font-size:13px;margin:6px 0}
 .big{font-size:28px;font-weight:800;margin:4px 0}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}.choices button{font-size:13px;min-height:40px;text-align:left}
@@ -184,7 +184,7 @@ input[type=range]{width:100%}
 <main class="wrap">
   <aside class="side" id="side"></aside>
   <section class="stage" id="stage">
-    <div class="pedestal" aria-hidden="true"></div><canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="mr" hidden aria-label="MRI slice"></canvas>
+    <div class="pedestal" aria-hidden="true"></div><canvas id="cv" aria-label="3D surface of the brain"></canvas><canvas id="embers" aria-hidden="true"></canvas><canvas id="stars" aria-hidden="true"></canvas><canvas id="mr" hidden aria-label="MRI slice"></canvas>
     <div class="mtools" id="mtools" hidden><div class="seg" id="mPlane"><button data-v="ax">Axial</button><button data-v="cor">Coronal</button><button data-v="sag">Sagittal</button></div><label class="spread">Slice <span id="mNum"></span><input type="range" id="mSl" min="0" max="1" value="0"></label></div>
     <div class="mscout" id="mScout" hidden><canvas id="mScC" title="Where this slice is. Tap or drag to move it."></canvas><div class="mside" id="mSide"></div></div>
     <div class="views" id="views"><button data-v="lat">Lateral</button><button data-v="med">Medial</button><button data-v="sup">Top</button><button data-v="inf">Bottom</button><button data-v="ant">Front</button><button data-v="post">Back</button></div>
@@ -263,7 +263,7 @@ function spreadNow(){for(const s of['lh','rh']){const h=S.H[s];if(!h||!h.D||h.sp
 // ---- WebGL
 const cv=$('cv'),gl=cv.getContext('webgl2',{antialias:true,preserveDrawingBuffer:false});let prog,U={};
 const VS=`#version 300 es
-in vec3 p;in vec3 nr;in vec3 c;in vec3 id;in float ao;uniform mat4 VP;out vec3 vc;out vec3 vn;out vec3 vp;out float va;flat out vec3 vid;void main(){vc=c;vn=nr;vp=p;va=ao;vid=id;gl_Position=VP*vec4(p,1);}`;
+in vec3 p;in vec3 nr;in vec3 c;in vec3 id;in float ao;uniform mat4 VP;uniform mat4 M;out vec3 vc;out vec3 vn;out vec3 vp;out float va;flat out vec3 vid;void main(){vec4 w=M*vec4(p,1);vc=c;vn=mat3(M)*nr;vp=w.xyz;va=ao;vid=id;gl_Position=VP*w;}`;
 const FS=`#version 300 es
 precision highp float;in vec3 vc;in vec3 vn;in vec3 vp;in float va;flat in vec3 vid;uniform int pick;uniform int show;uniform float heat;uniform float tm;uniform vec3 cam;out vec4 o;
 float hs(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -286,7 +286,7 @@ void main(){if(pick==1){o=vec4(vid,1.);return;}vec3 N=normalize(vn),V=normalize(
     lit=lit*mix(vec3(1.),vec3(.45,.3,.25),f)+fc*fla*2.6+vec3(1.,.32,.04)*rim*f*(.9+.5*sin(tm*6.+vp.y*.15))+vec3(.5,.06,0.)*(1.-ao)*f*(.6+.4*sin(tm*3.+vp.x*.3));}}
   if(show==1)lit+=tc*rim*.55;lit*=1.12;o=vec4(lit/(1.+.22*lit)*1.06,1.);}`;
 function glInit(){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-  for(const u of['VP','pick','cam','show','heat','tm'])U[u]=gl.getUniformLocation(prog,u);
+  for(const u of['VP','M','pick','cam','show','heat','tm'])U[u]=gl.getUniformLocation(prog,u);
   S.fbo=gl.createFramebuffer();S.fbT=gl.createTexture();S.fbD=gl.createRenderbuffer()}
 function upload(HH){let off=0;
   for(const s of['lh','rh']){const h=HH[s];h.spT=0;h.vao=gl.createVertexArray();gl.bindVertexArray(h.vao);
@@ -326,15 +326,24 @@ function mats(){const W=cv.width,H=cv.height,e=[cam.ctr[0]+cam.dist*Math.cos(cam
 let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(render)}
 const still=matchMedia('(prefers-reduced-motion: reduce)');let lastT=0;
 // select screen: the mascot floats (mascot() below); a fling spins it, then it turns back to face the player
-function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){mascot(dt);idle(dt);draw();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
+function tick(t){const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;if(S.stage==='setup'&&prog){idle(dt);mascot(dt);draw();stars();embers(dt)}else embers(-1);requestAnimationFrame(tick)}
 
 // ---- the mascot (select screen). Matt, Jan 2027: no turntable; the brain floats in place and bobs like Lakitu, pointed at the player; the eyes
 // have more to look around at. Grab the brain and it stretches (Mario 64 face style), snaps back with a jiggle, then shivers: a ripple through the
 // Sylvian fissures and a little "no" head shake. Grab an eye and it pulls out on its optic nerve, which straightens and thins; the brain winces as it
 // goes taut, and on release the eye snaps back hard and the brain flinches. Expressions use the frontal gyri over the eyes as brows. All kept subtle.
 var MASC={T:0,ctr0:null,yaw:0,spin:0,grab:null,def:null,eye:[[0,0,0],[0,0,0]],eyeV:[[0,0,0],[0,0,0]],taut:[0,0],
-  shake:{t:9,a:0},rip:{t:9,a:0},delay:0,wince:0,surp:0,surpV:0,jolt:0,joltV:0,brow:{},
-  busy(){return !!(this.grab||this.def||this.delay>0||this.shake.t<1.2||this.rip.t<1.4||Math.abs(this.surp)>.01||this.eye.some(o=>v3.len(o)>.05))}};
+  shake:{t:9,a:0},rip:{t:9,a:0},delay:0,wince:0,surp:0,surpV:0,jolt:0,joltV:0,brow:{},glare:null,wantSpread:false,eyeOff:[[0,0,0],[0,0,0]],
+  Mx:null,   // per-draw model matrices (lh, rh, mid = eyes and optic apparatus): identity except during idle animations
+  busy(){return !!(this.grab||this.glare||this.def||this.delay>0||this.shake.t<1.2||this.rip.t<1.4||Math.abs(this.surp)>.01||this.eye.some(o=>v3.len(o)>.05))}};
+// 4x4 column-major matrices for the idle animations (rigid: rotations and translations)
+const M4={I:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+  mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let t=0;for(let k=0;k<4;k++)t+=a[k*4+r]*b[c*4+k];o[c*4+r]=t}return o},
+  rot(ax,t){const[x,y,z]=v3.nrm(ax),c=Math.cos(t),s=Math.sin(t),C=1-c;return new Float32Array([c+x*x*C,y*x*C+z*s,z*x*C-y*s,0,x*y*C-z*s,c+y*y*C,z*y*C+x*s,0,x*z*C+y*s,y*z*C-x*s,c+z*z*C,0,0,0,0,1])},
+  tr(t){const m=M4.I();m[12]=t[0];m[13]=t[1];m[14]=t[2];return m},
+  about(p,R){return M4.mul(M4.tr(p),M4.mul(R,M4.tr([-p[0],-p[1],-p[2]])))},
+  app(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]]}};
+MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};
 function mrayAt(cx,cy){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],
   r=cv.getBoundingClientRect(),nx=((cx-r.left)/r.width)*2-1,ny=1-((cy-r.top)/r.height)*2,f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];
   if(Math.abs(f[1])>.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}const sx=v3.nrm(v3.cross(f,up)),u=v3.cross(sx,f),t=Math.tan(.35),a=r.width/Math.max(1,r.height);
@@ -364,8 +373,8 @@ function mascotMove(e){const M=MASC,g=M.grab,q=g.kind==='eye'?eyeClamp(e,g):[e.c
   const L=v3.len(raw),cap=45,soft=L?cap*Math.tanh(L/cap)/L:0;M.def.d=v3.mul(raw,soft);M.def.v=[0,0,0]}   // stretches freely at first, then resists
 function mascotRelease(){const M=MASC,g=M.grab;M.grab=null;cv.classList.remove('grabbing');if(!g)return;
   if(g.kind==='eye'){const far=v3.len(M.eye[g.k]);if(far>6){const f=Math.min(1,far/70);M.delay=.12;M.pend={surp:10*f,jolt:9*f,shake:.55+.5*f,rip:.6+.4*f};blip(180+240*f,.12,'triangle',.05)}}
-  else{M.pendShiver=true;blip(240,.07,'sine',.03)}}
-function mascotReset(){const M=MASC;M.grab=null;M.def=null;M.eye=[[0,0,0],[0,0,0]];M.eyeV=[[0,0,0],[0,0,0]];M.shake.t=M.rip.t=9;M.delay=0;M.pend=null;M.pendShiver=false;
+  else{M.glare={t:0,dur:.8,p:g.A};blip(240,.07,'sine',.03)}}   // Matt: look at the pulled gyrus indignantly first (eyes stay within their field of view), then shiver
+function mascotReset(){const M=MASC;M.glare=null;M.wantSpread=false;M.grab=null;M.def=null;M.eye=[[0,0,0],[0,0,0]];M.eyeV=[[0,0,0],[0,0,0]];M.shake.t=M.rip.t=9;M.delay=0;M.pend=null;M.pendShiver=false;
   M.wince=M.surp=M.surpV=M.jolt=M.joltV=0;if(M.ctr0)cam.ctr=M.ctr0.slice();if(S.H.lh&&S.H.lh.D&&spT)applySpread(0,true);for(const s of['lh','rh'])if(S.H[s]&&S.H[s].mq)mqRestore(S.H[s])}
 function spring(x,v,k,c,dt){for(let i=0;i<x.length;i++){const n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;for(let j=0;j<n;j++){v[i]+=(-k*x[i]-c*v[i])*h;x[i]+=v[i]*h}}}
 // brow weights: cortex just above and behind each globe (orbital surface, frontal pole), lit by distance from the eye
@@ -375,12 +384,13 @@ function browOf(h){const M=MASC;if(M.brow[S.brain+h.s])return M.brow[S.brain+h.s
   return M.brow[S.brain+h.s]={idx:Int32Array.from(idx),w:Float32Array.from(w),dir:Float32Array.from(dir)}}
 function mqRestore(h){gl.bindBuffer(gl.ARRAY_BUFFER,h.bP);gl.bufferData(gl.ARRAY_BUFFER,baseQ(h),gl.DYNAMIC_DRAW);h.mq=null}
 function mascotCompose(){const M=MASC;for(const s of['lh','rh']){const h=S.H[s];if(!h||!h.vao)continue;
-  const dOn=M.def&&M.def.h===h&&v3.len(M.def.d)>.02,eOn=Math.abs(M.wince)>.005||Math.abs(M.surp)>.005;
-  if(!dOn&&!eOn){if(h.mq)mqRestore(h);continue}
+  const dOn=M.def&&M.def.h===h&&v3.len(M.def.d)>.02,eOn=Math.abs(M.wince)>.005||Math.abs(M.surp)>.005||IDLE.brow>.005,iOn=!!(IDLE.def&&IDLE.def.on(h));
+  if(!dOn&&!eOn&&!iOn){if(h.mq)mqRestore(h);continue}
   const B=baseQ(h);if(!h.mq||h.mq.length!==B.length)h.mq=new Float32Array(B.length);const O=h.mq;O.set(B);
   if(dOn){const{idx,w,d}=M.def;for(let j=0;j<idx.length;j++){const i=3*idx[j],q=w[j];O[i]+=d[0]*q;O[i+1]+=d[1]*q;O[i+2]+=d[2]*q}}
-  if(eOn){const b=browOf(h),wi=4.5*M.wince,su=5.5*M.surp;for(let j=0;j<b.idx.length;j++){const i=3*b.idx[j],q=b.w[j];   // wince: pulled down toward the eyes; surprise: raised
+  if(eOn){const b=browOf(h),wi=4.5*M.wince,su=5.5*(M.surp+IDLE.brow);for(let j=0;j<b.idx.length;j++){const i=3*b.idx[j],q=b.w[j];   // wince: pulled down toward the eyes; surprise: raised
     O[i]+=b.dir[3*j]*wi*q;O[i+1]+=b.dir[3*j+1]*wi*q+su*q*.95;O[i+2]+=b.dir[3*j+2]*wi*q+su*q*.3}}
+  if(iOn)IDLE.def.fn(h,O);
   gl.bindBuffer(gl.ARRAY_BUFFER,h.bP);gl.bufferData(gl.ARRAY_BUFFER,O,gl.DYNAMIC_DRAW)}}
 function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=M.T;
   // a fling spins it; once that dies down it turns back to face the player
@@ -394,31 +404,105 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
     nod=.10+.045*Math.cos(ph-.5)+.03*Math.sin(T*.43);
   // pending reactions
   if(M.pendShiver&&(!M.def||v3.len(M.def.d)<1.5)){M.pendShiver=false;M.shake={t:0,a:.5};M.rip={t:0,a:.5}}
-  if(M.delay>0){M.delay-=dt;if(M.delay<=0&&M.pend){const p=M.pend;M.pend=null;M.surpV+=p.surp;M.joltV+=p.jolt;M.shake={t:0,a:p.shake};M.rip={t:0,a:p.rip}}}
+  if(M.delay>0){M.delay-=dt;if(M.delay<=0&&M.pend){const p=M.pend;M.pend=null;M.surpV+=p.surp;M.joltV+=p.jolt;M.shake={t:0,a:p.shake};M.rip={t:0,a:p.rip};M.wantSpread=Math.random()<.3}}
+  if(M.glare){M.glare.t+=dt;if(M.glare.t>=M.glare.dur&&(!M.def||v3.len(M.def.d)<1.5)){M.glare=null;M.pendShiver=true;M.wantSpread=Math.random()<.3}}   // then a 30% chance of a Sylvian spread
   M.shake.t+=dt;M.rip.t+=dt;const st=M.shake.t,shk=st<1.2?M.shake.a*.16*Math.exp(-st*4.2)*Math.sin(st*2*Math.PI*5.5):0,shkE=st<1.2?M.shake.a*.035*Math.exp(-st*5)*Math.sin(st*2*Math.PI*8+1):0;
   // Matt: at rest he sits in a 3/4 view, turned toward the menu (left of the stage on wide screens; when the menu is below, still 3/4 to the left and
   // looking a little down), and the eyes lean that way too. +az turns his face to screen left.
   const md=menuDir();M.look=M.look||[0,0];for(const i of[0,1])M.look[i]+=(md[i]-M.look[i])*(1-Math.exp(-dt*2));
-  const turn=.72*(Math.abs(M.look[0])>.3?-Math.sign(M.look[0]):1);M.turn=(M.turn==null?turn:M.turn+(turn-M.turn)*(1-Math.exp(-dt*2)));
+  const turn=.44*(Math.abs(M.look[0])>.3?-Math.sign(M.look[0]):1);M.turn=(M.turn==null?turn:M.turn+(turn-M.turn)*(1-Math.exp(-dt*2)));
   if(!drag){cam.az=M.yaw+M.turn+sway+shk;cam.el=nod+shkE-.10*M.look[1]}
   // springs: the stretched patch, the eyes (stiff, so they snap back hard), the brows, a jolt of the whole brain
   if(M.def&&!M.grab){spring(M.def.d,M.def.v,240,11,dt);if(v3.len(M.def.d)<.03&&v3.len(M.def.v)<.4){M.def=null}}
   for(let k=0;k<2;k++)if(!(M.grab&&M.grab.kind==='eye'&&M.grab.k===k)){if(v3.len(M.eye[k])>.001||v3.len(M.eyeV[k])>.01)spring(M.eye[k],M.eyeV[k],420,14,dt)}
-  const held=M.grab&&M.grab.kind==='eye',want=held?Math.min(1,Math.max(0,v3.len(M.eye[M.grab.k])-4)/60):0;M.wince+=(want-M.wince)*(1-Math.exp(-dt*(held?6:10)));
+  const held=M.grab&&M.grab.kind==='eye',want=held?Math.min(1,Math.max(0,v3.len(M.eye[M.grab.k])-4)/60):M.glare?.45:0;M.wince+=(want-M.wince)*(1-Math.exp(-dt*(held?6:10)));
   const sv=[M.surp],vv=[M.surpV];spring(sv,vv,70,7,dt);M.surp=sv[0];M.surpV=vv[0];const jv=[M.jolt],jw=[M.joltV];spring(jv,jw,90,8,dt);M.jolt=jv[0];M.joltV=jw[0];
   if(M.ctr0)cam.ctr=[M.ctr0[0],M.ctr0[1]-bob,M.ctr0[2]-M.jolt];   // the jolt: a small flinch back
+  // idle animations: whole-brain and per-hemisphere model matrices; each eye follows its own hemisphere
+  const mid=IDLE.mid||M4.I();M.Mx={mid,lh:IDLE.hemi.lh?M4.mul(mid,IDLE.hemi.lh):mid,rh:IDLE.hemi.rh?M4.mul(mid,IDLE.hemi.rh):mid};
+  const E=EY[S.brain];if(E)for(let k=0;k<2;k++){const hm=IDLE.hemi[E.c[k][0]>0?'lh':'rh'];M.eyeOff[k]=hm?v3.sub(M4.app(hm,E.c[k]),E.c[k]):[0,0,0]}
   // shiver: a ripple through the Sylvian fissures
   if(S.H.lh.D){const rt=M.rip.t;if(rt<1.4){M.ripOn=true;applySpread(M.rip.a*.22*Math.exp(-rt*3.4)*(1-Math.cos(rt*19))/2,true)}else if(M.ripOn){M.ripOn=false;applySpread(0,true)}}
   mascotCompose()}
-// idle animations on the select screen every 9-16 s: the Sylvian fissures stretch open, or the eyes bulge
-const IDLE={next:6,a:null,t:0,bulge:0};
-function idle(dt){if(drag||MASC.busy()||!S.H.lh||!S.H.lh.vao)return;IDLE.next-=dt;
-  if(!IDLE.a&&IDLE.next<=0){IDLE.a=Math.random()<.5&&S.H.lh.D?'spread':'bulge';IDLE.t=0}
-  if(!IDLE.a)return;IDLE.t+=dt;const T=IDLE.a==='spread'?2.4:1.5,u=Math.min(1,IDLE.t/T);
-  if(IDLE.a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
-  else IDLE.bulge=Math.sin(Math.PI*u)*(1+.25*Math.sin(u*Math.PI*6)*(1-u));   // swell with a little wobble
-  if(u>=1){if(IDLE.a==='spread')applySpread(0,true);IDLE.bulge=0;IDLE.a=null;IDLE.next=9+7*Math.random()}}
-function idleStop(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.bulge=0;IDLE.next=6}
+// idle animations on the select screen every 8-14 s (Matt, Jan 2027): Sylvian stretch, eye bulge, open like a book (the medial surfaces ripple
+// at the player), spin and get dizzy (eyes roll, stars), a light backflip, hemispheres drift apart and back, eye roll, show the belly and wave with
+// the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
+// Grabs are ignored while a whole-body trick plays (IDLE_BODY).
+const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,dizzy:4.4,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','dizzy','flip','drift','belly']);
+const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
+function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
+// screen right and up at the brain, for gaze paths that read on screen
+function scrAxes(){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],
+  f=v3.nrm(v3.sub(cam.ctr,e)),sx=v3.nrm(v3.cross(f,[0,1,0]));return[sx,v3.cross(sx,f)]}
+// cached geometry: the brain's box, the medial surfaces, the left temporal lobe
+const IG={};
+function igBox(){const k=S.brain+':box';if(IG[k])return IG[k];const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(const s of['lh','rh']){const P=S.H[s].P;for(let i=0;i<P.length;i+=3)for(let a=0;a<3;a++){if(P[i+a]<lo[a])lo[a]=P[i+a];if(P[i+a]>hi[a])hi[a]=P[i+a]}}
+  return IG[k]={lo,hi,c:MASC.ctr0?MASC.ctr0.slice():lo.map((v,a)=>(v+hi[a])/2)}}
+function igMed(h){const k=S.brain+':med'+h.s;if(IG[k])return IG[k];const P=h.P,left=h.s==='lh';let xm=left?1e9:-1e9;   // x is left+, so the left hemisphere's medial face is its smallest x
+  for(let i=0;i<P.length;i+=3)xm=left?Math.min(xm,P[i]):Math.max(xm,P[i]);const idx=[],w=[];
+  for(let i=0;i<h.nv;i++){const d=Math.abs(P[3*i]-xm);if(d<7){const q=1-d/7;idx.push(i);w.push(q*q)}}return IG[k]={idx:Int32Array.from(idx),w:Float32Array.from(w),xm,dir:left?-1:1}}
+function igTemp(h){const k=S.brain+':temp'+h.s;if(IG[k])return IG[k];const L=BR[S.brain].key[h.s]||h.gy,P=h.P,ids=[];let z0=1e9,z1=-1e9,cx=0,cy=0;
+  for(let i=0;i<h.nv;i++){const g=L[i];if(g>=15&&g<=20){ids.push(i);const z=P[3*i+2];z0=Math.min(z0,z);z1=Math.max(z1,z);cx+=P[3*i];cy+=P[3*i+1]}}   // temporal gyri in the key scheme
+  const n=Math.max(1,ids.length);cx/=n;cy/=n;const zh=z0+.45*(z1-z0),idx=[],w=[];
+  for(const i of ids){const u=clamp01((P[3*i+2]-zh)/(z1-zh));if(u>0){idx.push(i);w.push(ease(u))}}   // bends from the hinge forward, most at the pole
+  return IG[k]={idx:Int32Array.from(idx),w:Float32Array.from(w),hinge:[cx,cy,zh]}}
+function idleStart(a){IDLE.a=a;IDLE.t=0;IDLE.last=a;IDLE.st={};
+  if(a==='belly'){const v=v3.nrm([Math.sin(cam.az),0,Math.cos(cam.az)]);IDLE.st.ax=v3.nrm(v3.cross([0,-1,0],v))}   // tips the underside toward the camera
+  if(a==='flip')blip(330,.06,'sine',.03);if(a==='book')blip(260,.08,'sine',.025);if(a==='belly')blip(520,.07,'sine',.025)}
+function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
+  if(!IDLE.a){if(MASC.busy())return;
+    if(MASC.wantSpread&&S.H.lh.D){MASC.wantSpread=false;idleStart('spread')}
+    else{MASC.wantSpread=false;IDLE.next-=dt;if(IDLE.next>0)return;
+      const pool=['spread','bulge','book','dizzy','flip','drift','roll','belly'].filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
+  IDLE.t+=dt;const a=IDLE.a,t=IDLE.t,D=IDLE_DUR[a],u=Math.min(1,t/D),B=igBox(),C=B.c,E=EY[S.brain];
+  IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
+  if(a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
+  else if(a==='bulge')IDLE.bulge=Math.sin(Math.PI*u)*(1+.25*Math.sin(u*Math.PI*6)*(1-u));   // swell with a little wobble
+  else if(a==='book'){   // the frontal poles swing apart on a hinge at the occipital poles, and the medial surfaces ripple out toward the player
+    const th=.15*(t<.75?backOut(t/.75):t<2.2?1:1-ease((t-2.2)/.9));
+    for(const s of['lh','rh']){const m=igMed(S.H[s]);IDLE.hemi[s]=M4.about([m.xm,C[1],B.lo[2]],M4.rot([0,1,0],s==='lh'?th:-th))}
+    const env=Math.sin(Math.PI*clamp01((t-.3)/1.9)),k=2*Math.PI/34;
+    IDLE.def={on:h=>env>.01,fn(h,O){const m=igMed(h),P=baseQ(h);for(let j=0;j<m.idx.length;j++){const i=3*m.idx[j];O[i]+=m.dir*2.6*env*m.w[j]*Math.sin(k*(P[i+2]-B.lo[2])-12*t)}}}}
+  else if(a==='dizzy'){   // one quick spin with a hop, then a woozy wobble: the eyes roll round and stars circle over its head
+    if(t<1.2){const s=t/1.2;IDLE.mid=M4.mul(M4.tr([0,11*Math.sin(Math.PI*s),0]),M4.about(C,M4.rot([0,1,0],2*Math.PI*ease(s))))}
+    else{const s=t-1.2,env=Math.min(1,s/.3)*(1-ease((s-2.4)/.8)),w=5.2;if(!IDLE.st.w){IDLE.st.w=1;blip(880,.05,'sine',.02)}
+      IDLE.mid=M4.about(C,M4.rot([Math.cos(w*s),0,Math.sin(w*s)],.11*env));IDLE.stars=env;
+      if(E){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}}
+  else if(a==='flip'){   // crouch, a light hop with a backflip (nose up and over), land with a little bounce
+    let y=0,th=0;if(t<.22)y=-4*Math.sin(Math.PI*t/.22);else if(t<1.22){const s=t-.22;y=40*4*s*(1-s);th=-2*Math.PI*ease(s)}
+    else{const s=t-1.22;y=s<.35?-3.5*Math.sin(Math.PI*s/.35):0;if(!IDLE.st.l){IDLE.st.l=1;blip(200,.08,'sine',.035)}}
+    IDLE.mid=M4.mul(M4.tr([0,y,0]),M4.about(C,M4.rot([1,0,0],th)))}
+  else if(a==='drift'){   // the hemispheres drift slowly apart and come back together (a soft bump on meeting)
+    const d=u<.42?20*ease(u/.42):u<.58?20:20*(1-backOut((u-.58)/.42));if(u>.9&&!IDLE.st.b){IDLE.st.b=1;blip(180,.07,'sine',.03)}
+    IDLE.hemi={lh:M4.tr([d,0,0]),rh:M4.tr([-d,0,0])}}
+  else if(a==='roll'){   // an eye roll: up and over, left to right, with the brows lifting
+    if(E){const env=Math.pow(Math.sin(Math.PI*u),.6),ph=Math.PI*(1-ease(u)),r=.62*env,[sx,up]=scrAxes();
+      IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph)+.08*env)))),E.rest,55)}
+    IDLE.brow=.35*Math.sin(Math.PI*u);IDLE.mid=M4.about(C,M4.rot([1,0,0],-.06*Math.sin(Math.PI*u)))}
+  else if(a==='belly'){   // rolls to show its ventral surface to the player and waves with the left temporal lobe
+    const k=t<.8?ease(t/.8):t<3.6?1:1-ease((t-3.6)/.8);IDLE.mid=M4.mul(M4.tr([0,6*k,0]),M4.about(C,M4.rot(IDLE.st.ax,1.2*k)));IDLE.brow=.5*k;
+    if(E&&k>.3){const m=IDLE.mid,e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],v=v3.nrm(v3.sub(e,C));
+      IDLE.gaze=fovClamp(v3.nrm([m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[4]*v[0]+m[5]*v[1]+m[6]*v[2],m[8]*v[0]+m[9]*v[1]+m[10]*v[2]]),E.rest,55)}   // peeks back at the player
+    const wt=t-.9,env=clamp01(wt/.3)*(1-ease((wt-2.3)/.4)),n=Math.floor(wt*1.7);if(env>.5&&!IDLE.st['w'+n]){IDLE.st['w'+n]=1;blip(620,.04,'sine',.015)}
+    const th=env*(.2+.32*Math.sin(2*Math.PI*1.7*wt));
+    IDLE.def={on:h=>h.s==='lh'&&env>.001,fn(h,O){const m=igTemp(h),P=baseQ(h),hx=m.hinge[0],hz=m.hinge[2];for(let j=0;j<m.idx.length;j++){const i=3*m.idx[j],an=th*m.w[j],c=Math.cos(an),sn=Math.sin(an),dx=P[i]-hx,dz=P[i+2]-hz;
+      O[i]+=hx+dx*c+dz*sn-P[i];O[i+2]+=hz-dx*sn+dz*c-P[i+2]}}}}   // turns about a vertical axis at the hinge, so the pole swings out
+  if(u>=1){idleEnd();IDLE.next=8+6*Math.random()}}
+function idleEnd(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.bulge=0;IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
+  MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};MASC.eyeOff=[[0,0,0],[0,0,0]]}
+function idleStop(){idleEnd();IDLE.next=6}
+// dizzy stars: a little ring of stars circling over the head
+const stc=$('stars'),stx=stc.getContext('2d');
+function stars(){const on=IDLE.stars>0&&S.stage==='setup',d=devicePixelRatio||1;if(!on){if(stc.width)stc.width=0;return}
+  const W=stc.clientWidth*d,H=stc.clientHeight*d;if(stc.width!==W||stc.height!==H){stc.width=W;stc.height=H}stx.clearRect(0,0,W,H);
+  const B=igBox(),top=M4.app(MASC.Mx.mid,[B.c[0],B.hi[1]+16,B.c[2]]),p=mproj(top),q=mproj([top[0]+45,top[1],top[2]]),r=stc.getBoundingClientRect(),
+    px=(p[0]-r.left)*d,py=(p[1]-r.top)*d,rx=Math.max(26*d,Math.hypot(q[0]-p[0],q[1]-p[1])*d),T=performance.now()/1000;
+  for(let k=0;k<4;k++){const a=T*4.2+k*Math.PI/2,z=Math.sin(a),x=px+rx*Math.cos(a),y=py+rx*.26*z,sz=(6+3.5*(z+1))*d,al=IDLE.stars*(.55+.45*(z+1)/2);
+    stx.save();stx.translate(x,y);stx.rotate(T*3+k);stx.globalAlpha=al;stx.shadowColor='rgba(255,220,90,.9)';stx.shadowBlur=8*d;stx.fillStyle='#ffe46b';stx.beginPath();
+    for(let i=0;i<10;i++){const rr=i%2?sz*.42:sz,b=i*Math.PI/5-Math.PI/2;stx.lineTo(rr*Math.cos(b),rr*Math.sin(b))}stx.closePath();stx.fill();stx.restore()}}
+
 const ec=$('embers'),ex=ec.getContext('2d'),EM=[];
 function embers(dt){const sm=Math.max(0,Math.min(1,((S.heat||0)-.55)/.31)),hot=dt>=0&&sm>0&&!still.matches,d=devicePixelRatio||1;if(!hot&&!EM.length){if(ec.width)ec.width=0;return}
   const W=ec.clientWidth*d,H=ec.clientHeight*d;if(ec.width!==W||ec.height!==H){ec.width=W;ec.height=H}ex.clearRect(0,0,W,H);dt=Math.max(dt,0.016);
@@ -429,7 +513,8 @@ requestAnimationFrame(tick);
 function render(){raf=0;if(!prog||!S.H.lh||!S.H.lh.vao)return;const d=devicePixelRatio||1,W=Math.round(cv.clientWidth*d),H=Math.round(cv.clientHeight*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(prog);
   const m=mats();gl.uniformMatrix4fv(U.VP,false,m.VP);gl.uniform3fv(U.cam,m.e);gl.uniform1i(U.pick,0);gl.uniform1i(U.show,S.stage==='setup'?1:0);gl.uniform1f(U.heat,S.heat||0);gl.uniform1f(U.tm,performance.now()/1000);S.VP=m.VP;
-  for(const s of visible()){gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
+  for(const s of visible()){gl.uniformMatrix4fv(U.M,false,MASC.Mx[s]);gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
+  gl.uniformMatrix4fv(U.M,false,MASC.Mx.mid);
   if(S.stage==='setup'){const E=eyesFrame();if(E){gl.uniform1i(U.show,0);for(const o of S.brain==='edlow'?[E.dyn]:[E.opt,E.dyn]){gl.bindVertexArray(o.vao);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0)}}}
   gl.bindVertexArray(null);orient(m)}
 // orientation cube: which way is anterior, superior, left... (world x = left, y = up, z = forward)
@@ -451,7 +536,7 @@ function pick(cx,cy){const W=cv.width,H=cv.height,x=Math.round(cx*W/cv.clientWid
   gl.bindTexture(gl.TEXTURE_2D,S.fbT);if(S.fw!==W||S.fh!==H){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindRenderbuffer(gl.RENDERBUFFER,S.fbD);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);S.fw=W;S.fh=H}
   gl.bindFramebuffer(gl.FRAMEBUFFER,S.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,S.fbT,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,S.fbD);
   gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,1,1);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.VP,false,S.VP);gl.uniform1i(U.pick,1);
-  for(const s of visible()){gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
+  for(const s of visible()){gl.uniformMatrix4fv(U.M,false,MASC.Mx[s]);gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
   const px=new Uint8Array(4);gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);draw();
   const k=px[0]+256*px[1]+65536*px[2]-1;if(k<0)return null;for(const s of['lh','rh']){const h=S.H[s];if(k>=h.off&&k<h.off+h.nv)return{h,v:k-h.off}}return null}
 // ---- game logic
@@ -977,11 +1062,13 @@ function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance
   const mid=v3.mul(v3.add(E.c[0],E.c[1]),.5),tgt=d?v3.add(e,v3.mul(d,v3.len(v3.sub(mid,e))*.55)):e;let want=v3.nrm(v3.sub(tgt,mid));
   let rest=E.rest;if(S.stage==='setup'&&MASC.look){const f=v3.nrm(v3.sub(cam.ctr,e)),sx=v3.nrm(v3.cross(f,[0,1,0])),u=v3.cross(sx,f);   // rest gaze leans toward the menu
     rest=v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,.22*MASC.look[0]),v3.mul(u,.22*MASC.look[1]))))}
-  if(!d||v3.dot(want,E.rest)<lim)want=rest;   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
-  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===rest?3:7)));E.cur[0]=g;E.cur[1]=g.slice()
-  const sides=eyeSides(E),bul=IDLE.bulge,key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|')+sides.join()+bul.toFixed(3)+MASC.eye.map(o=>o.map(x=>x.toFixed(2)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
+  if(!d||v3.dot(want,E.rest)<lim)want=rest;
+  if(IDLE.gaze)want=IDLE.gaze;   // idle eye rolls
+  else if(MASC.glare)want=fovClamp(v3.nrm(v3.sub(MASC.glare.p,mid)),E.rest,52);   // glaring at the pulled gyrus, within the eyes' field of view   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
+  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===rest?3:IDLE.gaze?14:7)));E.cur[0]=g;E.cur[1]=g.slice()
+  const sides=eyeSides(E),bul=IDLE.bulge,key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|')+sides.join()+bul.toFixed(3)+MASC.eye.map(o=>o.map(x=>x.toFixed(2)).join()).join('|')+MASC.eyeOff.map(o=>o.map(x=>x.toFixed(2)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
-    for(const k of sides){const z=E.cur[k],c0=E.c[k],R=E.r*(1+.4*bul),c=v3.add(v3.add(c0,MASC.eye[k]),v3.mul(z,E.r*.55*bul)),x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
+    for(const k of sides){const z=E.cur[k],c0=E.c[k],R=E.r*(1+.4*bul),c=v3.add(v3.add(v3.add(c0,MASC.eye[k]),MASC.eyeOff[k]),v3.mul(z,E.r*.55*bul)),x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
       for(let i=0;i<G.P.length;i+=3){const l=[G.P[i],G.P[i+1],G.P[i+2]],w=v3.add(v3.add(v3.mul(x,l[0]),v3.mul(y,l[1])),v3.mul(z,l[2]));gp.push(...v3.add(c,v3.mul(w,R)));gn.push(...w)}
       push(gp,gn,G.C,G.F);if(S.brain==='edlow')continue;   // 7T: globes only, no nerves or chiasm
       // the free front of the optic nerve: its insertion rides on the globe, the rest takes up the slack
@@ -1058,7 +1145,7 @@ bankUI();
 // ---- input
 let drag=null;const PT=new Map();let pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e.pointerId,[e.clientX,e.clientY]);
-  if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),dist:cam.dist};drag=null;return}if(S.stage==='setup'){idleStop();if(mascotGrab(e)){drag=null;return}}drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,yaw:MASC.yaw,moved:false,lx:e.clientX,lt:performance.now(),v:0}});
+  if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),dist:cam.dist};drag=null;return}if(S.stage==='setup'){if(IDLE.a&&IDLE_BODY.has(IDLE.a)){drag=null;return}idleStop();if(mascotGrab(e)){drag=null;return}}drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,yaw:MASC.yaw,moved:false,lx:e.clientX,lt:performance.now(),v:0}});
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&PT.size===2){const[a,b]=[...PT.values()];cam.dist=Math.max(60,Math.min(600,pinch.dist*pinch.d/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))));draw()}});
 cv.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);if(PT.size<2)pinch=null;drag=null;if(MASC.grab)mascotRelease()});
 cv.addEventListener('pointermove',e=>{if(MASC.grab){mascotMove(e);return}if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;cam.az=drag.az-dx*0.008;
