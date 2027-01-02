@@ -24,5 +24,6 @@ Gyral answer key: Matt B.
 - `data/spread.js`: Sylvian spread displacement field
 - `data/ao.js`: baked ambient occlusion
 - `data/pg/lh.js`, `data/pg/rh.js`: the main brain (surface, depth, gyral labels, spread, ambient occlusion), built by `tools/build_pg.py`
+- `data/skull.js`: the cartoon skull bones for the select screen, built by `tools/build_skull.py` from the brain surfaces only
 - `data/eyes.js`: the globes and optic apparatus shown on the select screen, built by `tools/build_eyes.py`
 - `data/pg/mri.js`: the main brain's skull-stripped T1 and gyral label map for the MRI mode, built by `tools/build_pg_mri.py`

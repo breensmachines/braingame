@@ -444,7 +444,7 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
 // the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
 // Grabs are ignored while a whole-body trick plays (IDLE_BODY).
 const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
-const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly']);
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.4,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull']);
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
 function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
 // screen right and up at the brain, for gaze paths that read on screen
@@ -471,9 +471,9 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
   if(!IDLE.a){if(MASC.busy())return;
     if(MASC.wantSpread&&S.H.lh.D){MASC.wantSpread=false;idleStart('spread')}
     else{MASC.wantSpread=false;IDLE.next-=dt;if(IDLE.next>0)return;
-      const pool=['spread','bulge','book','spin','spin2','flip','drift','roll','belly'].filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
+      const pool=['spread','bulge','book','spin','spin2','flip','drift','roll','belly'].concat(SK[S.brain]?['skull']:[]).filter(x=>x!==IDLE.last&&(x!=='spread'||S.H.lh.D));idleStart(pool[Math.floor(Math.random()*pool.length)])}}
   IDLE.t+=dt;const a=IDLE.a,t=IDLE.t,D=IDLE_DUR[a],u=Math.min(1,t/D),B=igBox(),C=B.c,E=EY[S.brain];
-  IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
+  IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;IDLE.skull=null;
   if(a==='spread'){const k=Math.sin(Math.PI*u);applySpread(.75*k*k,true)}
   else if(a==='bulge')IDLE.bulge=Math.sin(Math.PI*u)*(1+.25*Math.sin(u*Math.PI*6)*(1-u));   // swell with a little wobble
   else if(a==='book'){   // the frontal poles swing apart on a hinge at the occipital poles, and the medial surfaces ripple out toward the player
@@ -490,6 +490,17 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     if(env>0&&!IDLE.st.w){IDLE.st.w=1;blip(880,.05,'sine',.02)}
     IDLE.mid=M4.mul(M4.tr([0,hop,0]),M4.mul(M4.about(C,M4.rot([Math.cos(w*s2),0,Math.sin(w*s2)],.11*env)),M4.about(C,M4.rot([0,1,0],ang))));IDLE.stars=env;
     if(E&&env>0){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s2;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}
+  else if(a==='skull'&&SK[S.brain]){   // Matt (Jan 2027): the skull bones fly in (an explosion in reverse) and clack into place until he is encased; he looks
+    // up at his new helmet, shakes, and the bones blow off again
+    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoidL','sphenoidR','frontal'];IDLE.skull=bones.map(bn=>{
+      const i=Math.max(0,order.indexOf(bn.name)),s0=.12*i,u=clamp01((t-s0)/.8);let f,ang;
+      if(t<4.55){f=Math.pow(1-u,2.2)*120;ang=bn.spin*Math.pow(1-u,2);const lt=t-s0-.8;if(lt>=0&&lt<.16)f-=1.6*Math.sin(Math.PI*lt/.16);   // lands with a little press
+        if(u>=1&&!IDLE.st['k'+i]){IDLE.st['k'+i]=1;blip(260+45*i,.05,'square',.025);MASC.joltV+=1.1}}
+      else{const e=clamp01((t-4.55)/1.2);f=e*e*380;ang=-bn.spin*e*e*1.5;if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}}
+      return M4.mul(M4.tr(v3.mul(bn.dir,f)),M4.about(bn.c,M4.rot(bn.ax,ang)))});
+    if(t>4.2&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.7}}
+    if(E&&t>1.7&&t<4.3){const[sx,up]=scrAxes(),k=Math.sin(Math.PI*clamp01((t-1.7)/2.6)),g=Math.sin((t-1.7)*2.4);   // peeks up at the skull, glancing side to side
+      IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*g)))),E.rest,55)}}
   else if(a==='flip'){   // crouch, a light hop with a backflip (nose up and over), land with a little bounce
     let y=0,th=0;if(t<.22)y=-4*Math.sin(Math.PI*t/.22);else if(t<1.22){const s=t-.22;y=40*4*s*(1-s);th=-2*Math.PI*ease(s)}
     else{const s=t-1.22;y=s<.35?-3.5*Math.sin(Math.PI*s/.35):0;if(!IDLE.st.l){IDLE.st.l=1;blip(200,.08,'sine',.035)}}
@@ -510,7 +521,7 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     IDLE.def={on:h=>h.s==='lh'&&env>.001,fn(h,O){const m=igTemp(h),P=baseQ(h),hx=m.hinge[0],hz=m.hinge[2];for(let j=0;j<m.idx.length;j++){const i=3*m.idx[j],an=th*m.w[j],c=Math.cos(an),sn=Math.sin(an),dx=P[i]-hx,dz=P[i+2]-hz;
       O[i]+=hx+dx*c+dz*sn-P[i];O[i+2]+=hz-dx*sn+dz*c-P[i+2]}}}}   // turns about a vertical axis at the hinge, so the pole swings out
   if(u>=1){idleEnd();IDLE.next=8+6*Math.random()}}
-function idleEnd(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.bulge=0;IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
+function idleEnd(){if(IDLE.a==='spread')applySpread(0,true);IDLE.a=null;IDLE.skull=null;IDLE.bulge=0;IDLE.mid=null;IDLE.hemi={lh:null,rh:null};IDLE.gaze=null;IDLE.def=null;IDLE.stars=0;IDLE.brow=0;
   MASC.Mx={lh:M4.I(),rh:M4.I(),mid:M4.I()};MASC.eyeOff=[[0,0,0],[0,0,0]]}
 function idleStop(){idleEnd();IDLE.next=6}
 // dizzy stars: a little ring of stars circling over the head
@@ -535,6 +546,7 @@ function render(){raf=0;if(!prog||!S.H.lh||!S.H.lh.vao)return;const d=devicePixe
   const m=mats();gl.uniformMatrix4fv(U.VP,false,m.VP);gl.uniform3fv(U.cam,m.e);gl.uniform1i(U.pick,0);gl.uniform1i(U.show,S.stage==='setup'?1:0);gl.uniform1f(U.heat,S.heat||0);gl.uniform1f(U.tm,performance.now()/1000);S.VP=m.VP;
   for(const s of visible()){gl.uniformMatrix4fv(U.M,false,MASC.Mx[s]);gl.bindVertexArray(S.H[s].vao);gl.drawElements(gl.TRIANGLES,S.H[s].F.length,gl.UNSIGNED_INT,0)}
   gl.uniformMatrix4fv(U.M,false,MASC.Mx.mid);
+  if(S.stage==='setup'&&IDLE.skull&&SK[S.brain]){gl.uniform1i(U.show,0);SK[S.brain].forEach((bn,i)=>{gl.uniformMatrix4fv(U.M,false,M4.mul(MASC.Mx.mid,IDLE.skull[i]));gl.bindVertexArray(bn.o.vao);gl.drawElements(gl.TRIANGLES,bn.o.n,gl.UNSIGNED_INT,0)});gl.uniformMatrix4fv(U.M,false,MASC.Mx.mid);gl.uniform1i(U.show,1)}
   if(S.stage==='setup'){const E=eyesFrame();if(E){gl.uniform1i(U.show,0);for(const o of S.brain==='edlow'?[E.dyn]:[E.opt,E.dyn]){gl.bindVertexArray(o.vao);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0)}}}
   gl.bindVertexArray(null);orient(m)}
 // orientation cube: which way is anterior, superior, left... (world x = left, y = up, z = forward)
@@ -1075,6 +1087,18 @@ async function eyesLoad(){try{if(!window.__EYES)await addScript('data/eyes.js')}
   for(const b of['pg','edlow']){const o=__EYES[b],V=new Int16Array((await inflate(o.v)).buffer),F=new Uint32Array((await inflate(o.f)).buffer),P=new Float32Array(V.length);for(let i=0;i<V.length;i++)P[i]=V[i]/100;
     const C=new Uint8Array(P.length);for(let i=0;i<C.length;i+=3){C[i]=242;C[i+1]=230;C[i+2]=196}
     EY[b]={c:o.c,r:o.r,rest:o.rest,nerve:o.nerve,cur:[o.rest.slice(),o.rest.slice()],opt:mkVAO(P,normals(P,F,1),C,F),dyn:null,key:''}}draw()}
+// the skull (data/skull.js, tools/build_skull.py): separate cartoon bones that fly in and lock around the brain in the 'skull' idle
+const SK={};
+async function skullLoad(){try{if(!window.__SKULL)await addScript('data/skull.js')}catch(e){return}
+  for(const b of['pg','edlow']){const bones=[];let all=[0,0,0],nAll=0;
+    for(const o of __SKULL[b].bones){const V=new Int16Array((await inflate(o.v)).buffer),F=new Uint32Array((await inflate(o.f)).buffer),E=new Uint8Array((await inflate(o.e)).buffer),P=new Float32Array(V.length);
+      for(let i=0;i<V.length;i++)P[i]=V[i]/50;const C=new Uint8Array(P.length);let c=[0,0,0];
+      for(let i=0;i<E.length;i++){const n=.94+.06*Math.sin(P[3*i]*.37+P[3*i+1]*.29)*Math.sin(P[3*i+2]*.23),e=E[i]/255;   // ivory with a little mottling, darker along the sutures
+        C[3*i]=Math.round((236-70*e)*n);C[3*i+1]=Math.round((226-74*e)*n);C[3*i+2]=Math.round((204-78*e)*n);for(let a=0;a<3;a++)c[a]+=P[3*i+a]}
+      c=c.map(x=>x/E.length);for(let a=0;a<3;a++)all[a]+=c[a];nAll++;bones.push({name:o.name,o:mkVAO(P,normals(P,F,1),C,F),c})}
+    all=all.map(x=>x/nAll);let h=7;for(const bn of bones){bn.dir=v3.nrm(v3.sub(bn.c,all));h=(h*9301+49297)%233280;const r1=h/233280;h=(h*9301+49297)%233280;const r2=h/233280;
+      bn.ax=v3.nrm([Math.cos(6.283*r1),r2*2-1,Math.sin(6.283*r1)]);bn.spin=(r2>.5?1:-1)*(2+2*r1)}
+    SK[b]=bones}}
 function camRay(){const e=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)];
   if(!mouse)return{e,d:null};const r=cv.getBoundingClientRect(),nx=((mouse[0]-r.left)/r.width)*2-1,ny=1-((mouse[1]-r.top)/r.height)*2;
   const f=v3.nrm(v3.sub(cam.ctr,e));let up=[0,1,0];if(Math.abs(f[1])>.99){const s=f[1]>0?1:-1;up=[s*Math.sin(cam.az),0,s*Math.cos(cam.az)]}const sx=v3.nrm(v3.cross(f,up)),u=v3.cross(sx,f),t=Math.tan(.35),a=r.width/Math.max(1,r.height);
@@ -1200,7 +1224,7 @@ $('spread').oninput=e=>applySpread(e.target.value/100);
   if(lw&&w&&h&&(Math.abs(w-lw)>2||Math.abs(h-lh)>2)&&S.H.lh&&S.H.lh.vao){if(document.body.classList.contains('lobby'))lobbyFit();else frame()}
   lw=w;lh=h;draw()}).observe(cv)}
 // ---- go
-glInit();eyesLoad();selectBrain(store('braingame-brain')==='edlow'?'edlow':'pg');
+glInit();eyesLoad();skullLoad();selectBrain(store('braingame-brain')==='edlow'?'edlow':'pg');
 }
 </script>
 </body>
