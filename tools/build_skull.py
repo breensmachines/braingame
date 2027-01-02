@@ -4,8 +4,10 @@ The vault is a star-shaped shell around the playground brain (both hemispheres a
 icosphere (from the middle of the brain's box) the farthest brain vertex sets the radius, spread to the neighbours and smoothed,
 then the inner table sits 3 mm outside that and the outer table 6.5 mm further out. Nothing of the head or face is used: only the
 brain surfaces, so the shell is a smoothed envelope of the brain, not anyone's real skull.
-Faces are split into bones by direction (frontal, parietals, occipital, temporal squamae, greater wings of the sphenoid) with
-slightly wavy sutures; the underside is left open, and so are the orbits (around the playground's globes).
+Neurocranium only, each bone whole: faces are split by direction into the frontal, parietals, occipital, temporals and the
+sphenoid (body, lesser and greater wings) with slightly wavy sutures and a closed base; the orbits (around the playground's globes),
+the foramen magnum, the superior orbital fissures and the cribriform area (ethmoid, not shown) are open. Processes are added as
+extra meshes (see below).
 Placed on the 7T brain with the same affine as the globes (tools/build_eyes.py).
 window.__SKULL = {pg: {bones: [{name, v, f, e}]}, edlow: {...}}
   v  deflated Int16 xyz /50 mm (page world), f deflated Uint32 faces, e deflated Uint8 per vertex: 255 = on a suture or edge
@@ -80,27 +82,37 @@ Rin = np.maximum(Rs, R0) + 3.0; Rout = Rin + 6.5
 # shown whole, so the skull base is closed (anterior fossa: frontal; middle: sphenoid and the petrous temporals; posterior: occipital,
 # around the foramen magnum) and the processes are added as extra geometry below. The ethmoid, maxillae and nasal bones are not shown.
 FM = np.array([0, -.25, -1.]); FM /= np.linalg.norm(FM)
+tree0 = cKDTree(U); EYE_Y = float(np.mean(eyes[:, 1]))
 def bone(u):
     x, y, z = u; ax = abs(x); az = np.arctan2(x, z)
     if np.dot(u, FM) > np.cos(.2): return None                         # foramen magnum
     for e in eyes:                                                   # orbits
         v = e - C; dist = np.linalg.norm(v)
-        if np.dot(u, v / dist) > np.cos(np.arcsin(min(.99, (EYE_R + 5) / dist)) + .05): return None
+        if np.dot(u, v / dist) > np.cos(np.arcsin(min(.99, (EYE_R + 2) / dist)) + .02): return None   # orbits: just the globes
     w = .022 * np.sin(38 * az) + .012 * np.sin(91 * az + 1)
     side = 'R' if x > 0 else 'L'
     if z < -.5:                                                      # the base
-        if y > .6: return None                                       # under the face: maxillae, not shown
-        if ax < .07 and y > .22: return None                         # cribriform plate: ethmoid, not shown
-        if y > .28 + w: return 'frontal'                             # orbital plates, anterior cranial fossa
-        if y > -.04 + w and not (ax > .5): return 'sphenoid'         # body and the floor of the middle fossa
-        if ax > .2 and y > -.42 + .25 * (ax - .2) + w: return 'temporal' + side   # petrous part, running anteromedially
-        if y > -.04 + w: return 'temporal' + side
+        if ax < .07 and y > .24: return None                         # cribriform plate: ethmoid, not shown
+        if y > .34 + w: return 'frontal'                             # orbital plates: the whole floor of the anterior cranial fossa
+        # sphenoid, the butterfly: body in the midline, lesser wings tapering laterally in front, greater wings spreading
+        # laterally behind them (and up to the temple), the superior orbital fissure between the wings
+        if .24 < y <= .34 + w and ax < .5 - 2.6 * (y - .24): return 'sphenoid'                    # lesser wings
+        if .24 < y <= .34 + w: return 'frontal'
+        if .15 < y <= .24 and .13 < ax < .46: return None                                          # superior orbital fissure
+        if ax < .13 and -.1 < y <= .24: return 'sphenoid'                                          # body
+        if -.03 + .12 * max(0, ax - .45) < y <= .24: return 'sphenoid'                              # greater wings (middle fossa floor)
+        if ax < .13: return 'occipital'                                                             # basiocciput, the clivus
+        if y > -.44 + .28 * (ax - .13) + w: return 'temporal' + side                               # petrous part, running anteromedially
         return 'occipital'
     # the frontal bone only roofs the orbits: below the orbits' mid-height at the front (zygomatic, maxilla, nasal and ethmoid
     # territory) is open, except its zygomatic processes down the lateral orbital rims
     if y > .4 and z < EZ:
         lat = any(np.dot(u, (e - C) / np.linalg.norm(e - C)) > np.cos(np.arcsin(min(.99, (EYE_R + 5) / np.linalg.norm(e - C))) + .17)
                   and np.sign(x) == np.sign(e[0]) and abs(x) > abs((e - C)[0] / np.linalg.norm(e - C)) for e in eyes)
+        # the orbital plates carry on behind the globes, down to the floor of the anterior fossa: where the shell lies behind the
+        # eyes it is the roof and back of the orbits, hidden by the globes from the front
+        P = C + u * Rout[tree0.query(u)[1]]
+        if P[1] < EYE_Y - EYE_R * .6 and z < EZ - .06 and ax < .62: return 'frontal'
         if not (lat and z > EZ - .14) and not (ax > .5 and y < .62): return None
         if lat and z > EZ - .14: return 'frontal'
     # greater wing of the sphenoid: the temple, in front of the temporal squama and below the frontal and parietal bones (pterion above)
@@ -112,7 +124,7 @@ def bone(u):
     return 'parietal' + side
 
 lab = [bone(U[T[f]].mean(0) / np.linalg.norm(U[T[f]].mean(0))) for f in range(len(T))]
-names = ['frontal', 'parietalL', 'parietalR', 'occipital', 'temporalL', 'temporalR', 'sphenoid', 'zygomaticL', 'zygomaticR']
+names = ['frontal', 'parietalL', 'parietalR', 'occipital', 'temporalL', 'temporalR', 'sphenoid']
 
 # which bone lies on the other side of each edge
 edge = {}
@@ -143,9 +155,9 @@ def piece(name):
     Vall = np.concatenate([Vo, Vi, np.array(WV).reshape(-1, 3)]); Eall = np.concatenate(E + [np.full(len(WV), 255)])
     return Vall, np.array(Fo + Fi + W, np.uint32), Eall.astype(np.uint8)
 
-# processes as extra geometry (RAS): mastoid and styloid processes and the zygomatic process of each temporal bone, the zygomatic
-# bones (body, frontal process up to the lateral orbital rim, temporal process completing the arch), the pterygoid processes of the
-# sphenoid and the occipital condyles. Each is a closed mesh merged into its bone.
+# processes as extra geometry (RAS): mastoid and styloid processes and the zygomatic process of each temporal bone, the pterygoid
+# processes and the body of the sphenoid and the occipital condyles. Each is a closed mesh merged into its bone. Neurocranium only:
+# the zygomatic bones and the rest of the face are not shown.
 tree = cKDTree(U)
 def shell(u, off=0.):
     u = np.asarray(u, float); u = u / np.linalg.norm(u); return C + u * (Rout[tree.query(u)[1]] + off)
@@ -190,25 +202,22 @@ for sgn, sd in ((1, 'R'), (-1, 'L')):
     EXTRA['temporal' + sd].append(cone(shell([sgn * .8, -.3, -.5], -2), [sgn * .15, .1, -1], 17, 8.5))
     # styloid: thin, down and forward from under the ear
     EXTRA['temporal' + sd].append(cone(shell([sgn * .74, -.1, -.62], -2), [sgn * -.15, .4, -1], 24, 2.4, n=10))
-    # zygomatic arch: the temporal's zygomatic process from the root above the ear, then the zygomatic bone's temporal process
-    root = shell([sgn * .93, .0, -.36], -1.5)
-    body = eye + np.array([sgn * EYE_R * .95, EYE_R * .35, -EYE_R * 1.25])
-    mid_lat = max(root[0] * sgn, body[0] * sgn) + 4
-    arch = [root, root + [sgn * 3, 6, -1], [sgn * mid_lat, root[1] + .45 * (body[1] - root[1]), root[2] - 3],
-            [sgn * (mid_lat - 1), root[1] + .75 * (body[1] - root[1]), (root[2] + body[2]) / 2 - 2], body]
-    arch = np.array(arch, float); k = 2
-    EXTRA['temporal' + sd].append(sweep(arch[:k + 1], 4.2, 1.8, up=(0, 0, 1)))
-    EXTRA['zygomatic' + sd].append(sweep(arch[k:], np.linspace(4.2, 6, len(arch) - k), np.linspace(1.8, 3, len(arch) - k), up=(0, 0, 1)))
-    # zygomatic body (the cheek) and its frontal process up the lateral orbital rim to the frontal's zygomatic process
-    EXTRA['zygomatic' + sd].append(blob(body, [nrm([sgn * .5, .85, 0]) * 11, nrm([sgn * .85, -.5, 0]) * 4.5, np.array([0, 0, 1.]) * 8.5]))
-    ed = nrm(eye - C); rim = shell(nrm(ed + nrm([sgn, 0, 0]) * .33 + np.array([0, 0, -.02])), -2)
-    EXTRA['zygomatic' + sd].append(sweep([body + [0, 0, 5], (body + rim) / 2 + [sgn * 2, 0, 0], rim], 3.6, 2.2, up=(0, 1, 0)))
-    # pterygoid process of the sphenoid: a plate hanging below the body
-    top = shell([sgn * .2, .16, -.97], -2)
-    EXTRA['sphenoid'].append(sweep([top, top + [sgn * 1, -2, -12], top + [sgn * 2, -4, -24]], 7, 1.6, up=(0, 1, 0)))
+    # zygomatic process of the temporal bone only (Matt: neurocranium; the rest of the arch is the zygomatic bone, not shown):
+    # from its root above the ear, forward and slightly out, flattened, ending free at the zygomaticotemporal suture
+    root = shell([sgn * .93, .0, -.36], -2)
+    zp = [root, root + [sgn * 3.5, 7, -1.5], root + [sgn * 5, 16, -3], root + [sgn * 5, 25, -4]]
+    EXTRA['temporal' + sd].append(sweep(zp, [5, 4.6, 4.2, 3.6], [2.2, 2, 1.8, 1.6], up=(0, 0, 1)))
+    # pterygoid process of the sphenoid, from where the body meets the greater wing: a broad lateral plate flaring out and back,
+    # a narrow medial plate ending in the hamulus
+    top = shell([sgn * .16, .12, -.98], -3)
+    lat = top + [sgn * 5, 0, 0]; med = top + [sgn * -1, 2, 0]
+    EXTRA['sphenoid'].append(sweep([lat, lat + [sgn * 3, -3, -12], lat + [sgn * 6, -6, -22]], [8, 8, 6], [1.3, 1.3, 1.1], up=(0, 1, 0)))
+    EXTRA['sphenoid'].append(sweep([med, med + [0, -1, -13], med + [0, 1, -23], med + [sgn * 1.5, 3, -26]], [5, 4.5, 3, 1.5], [1.2, 1.2, 1.1, 1.2], up=(0, 1, 0)))
     # occipital condyle beside the foramen magnum
     cpos = shell(nrm(FM + np.array([sgn * .28, .14, 0])), -1)
     EXTRA['occipital'].append(blob(cpos, [np.array([sgn * 5., 0, 0]), np.array([0, 10., 1.5]), np.array([0, 0, 5.])]))
+
+EXTRA['sphenoid'].append(blob(shell([0, .06, -1.], -8), [np.array([13., 0, 0]), np.array([0, 12., 0]), np.array([0, 0, 9.])]))   # body (sinus)
 
 def with_extra(nm, V, F, E):
     for (v, f) in EXTRA[nm]:

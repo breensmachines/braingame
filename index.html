@@ -498,7 +498,7 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     if(E&&env>0){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s2;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}
   else if(a==='skull'&&SK[S.brain]){   // Matt (Jan 2027): the skull bones fly in (an explosion in reverse) and clack into place until he is encased; he looks
     // up at his new helmet, shakes, and the bones blow off again
-    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoid','zygomaticL','zygomaticR','frontal'];
+    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoid','frontal'];
     // Matt: the bones come in from fully off screen: each flies along its outward direction flattened onto the screen plane, from well past the stage edge
     const ce=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],fv=v3.nrm(v3.sub(cam.ctr,ce)),far=cam.dist*1.4;
     IDLE.skull=bones.map(bn=>{let sd=v3.sub(bn.dir,v3.mul(fv,v3.dot(bn.dir,fv)));sd=v3.len(sd)<.2?[0,1,0]:v3.nrm(sd);
