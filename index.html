@@ -396,9 +396,11 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
   if(M.pendShiver&&(!M.def||v3.len(M.def.d)<1.5)){M.pendShiver=false;M.shake={t:0,a:.5};M.rip={t:0,a:.5}}
   if(M.delay>0){M.delay-=dt;if(M.delay<=0&&M.pend){const p=M.pend;M.pend=null;M.surpV+=p.surp;M.joltV+=p.jolt;M.shake={t:0,a:p.shake};M.rip={t:0,a:p.rip}}}
   M.shake.t+=dt;M.rip.t+=dt;const st=M.shake.t,shk=st<1.2?M.shake.a*.16*Math.exp(-st*4.2)*Math.sin(st*2*Math.PI*5.5):0,shkE=st<1.2?M.shake.a*.035*Math.exp(-st*5)*Math.sin(st*2*Math.PI*8+1):0;
-  // Matt: at rest he looks a little toward the menu (left of the stage on wide screens, below it when stacked): a small head turn, and the eyes lean further
+  // Matt: at rest he sits in a 3/4 view, turned toward the menu (left of the stage on wide screens; when the menu is below, still 3/4 to the left and
+  // looking a little down), and the eyes lean that way too. +az turns his face to screen left.
   const md=menuDir();M.look=M.look||[0,0];for(const i of[0,1])M.look[i]+=(md[i]-M.look[i])*(1-Math.exp(-dt*2));
-  if(!drag){cam.az=M.yaw+sway+shk+.16*M.look[0];cam.el=nod+shkE-.10*M.look[1]}
+  const turn=.72*(Math.abs(M.look[0])>.3?-Math.sign(M.look[0]):1);M.turn=(M.turn==null?turn:M.turn+(turn-M.turn)*(1-Math.exp(-dt*2)));
+  if(!drag){cam.az=M.yaw+M.turn+sway+shk;cam.el=nod+shkE-.10*M.look[1]}
   // springs: the stretched patch, the eyes (stiff, so they snap back hard), the brows, a jolt of the whole brain
   if(M.def&&!M.grab){spring(M.def.d,M.def.v,240,11,dt);if(v3.len(M.def.d)<.03&&v3.len(M.def.v)<.4){M.def=null}}
   for(let k=0;k<2;k++)if(!(M.grab&&M.grab.kind==='eye'&&M.grab.k===k)){if(v3.len(M.eye[k])>.001||v3.len(M.eyeV[k])>.01)spring(M.eye[k],M.eyeV[k],420,14,dt)}
