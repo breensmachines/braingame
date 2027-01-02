@@ -373,7 +373,7 @@ function mascotMove(e){const M=MASC,g=M.grab,q=g.kind==='eye'?eyeClamp(e,g):[e.c
   const L=v3.len(raw),cap=45,soft=L?cap*Math.tanh(L/cap)/L:0;M.def.d=v3.mul(raw,soft);M.def.v=[0,0,0]}   // stretches freely at first, then resists
 function mascotRelease(){const M=MASC,g=M.grab;M.grab=null;cv.classList.remove('grabbing');if(!g)return;
   if(g.kind==='eye'){const far=v3.len(M.eye[g.k]);if(far>6){const f=Math.min(1,far/70);M.delay=.12;M.pend={surp:10*f,jolt:9*f,shake:.55+.5*f,rip:.6+.4*f};blip(180+240*f,.12,'triangle',.05)}}
-  else{M.glare={t:0,dur:.8,p:g.A};blip(240,.07,'sine',.03)}}   // Matt: look at the pulled gyrus indignantly first (eyes stay within their field of view), then shiver
+  else{M.glare={t:0,dur:1.55,p:g.A};blip(240,.07,'sine',.03)}}   // Matt: look at the pulled gyrus indignantly first (eyes stay within their field of view), then shiver
 function mascotReset(){const M=MASC;M.glare=null;M.wantSpread=false;M.grab=null;M.def=null;M.eye=[[0,0,0],[0,0,0]];M.eyeV=[[0,0,0],[0,0,0]];M.shake.t=M.rip.t=9;M.delay=0;M.pend=null;M.pendShiver=false;
   M.wince=M.surp=M.surpV=M.jolt=M.joltV=0;if(M.ctr0)cam.ctr=M.ctr0.slice();if(S.H.lh&&S.H.lh.D&&spT)applySpread(0,true);for(const s of['lh','rh'])if(S.H[s]&&S.H[s].mq)mqRestore(S.H[s])}
 function spring(x,v,k,c,dt){for(let i=0;i<x.length;i++){const n=Math.max(1,Math.ceil(dt/.004)),h=dt/n;for(let j=0;j<n;j++){v[i]+=(-k*x[i]-c*v[i])*h;x[i]+=v[i]*h}}}
@@ -1064,8 +1064,10 @@ function eyesFrame(){const E=EY[S.brain];if(!E)return null;const now=performance
     rest=v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,.22*MASC.look[0]),v3.mul(u,.22*MASC.look[1]))))}
   if(!d||v3.dot(want,E.rest)<lim)want=rest;
   if(IDLE.gaze)want=IDLE.gaze;   // idle eye rolls
-  else if(MASC.glare)want=fovClamp(v3.nrm(v3.sub(MASC.glare.p,mid)),E.rest,52);   // glaring at the pulled gyrus, within the eyes' field of view   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
-  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===rest?3:IDLE.gaze?14:7)));E.cur[0]=g;E.cur[1]=g.slice()
+  else if(MASC.glare){   // Matt: glare at the pulled gyrus, then at the player (the camera, not the cursor), then back at the gyrus, then shiver; all within the eyes' field of view
+    const gt=MASC.glare.t,atYou=gt>.6&&gt<1.1,ce=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)];
+    want=fovClamp(v3.nrm(v3.sub(atYou?ce:MASC.glare.p,mid)),E.rest,52)}   // only a cursor inside the eyes' field of view is followed; otherwise they look ahead
+  const g=slerp(E.cur[0],want,1-Math.exp(-dt*(want===rest?3:IDLE.gaze||MASC.glare?14:7)));E.cur[0]=g;E.cur[1]=g.slice()
   const sides=eyeSides(E),bul=IDLE.bulge,key=E.cur.map(g=>g.map(x=>x.toFixed(3)).join()).join('|')+sides.join()+bul.toFixed(3)+MASC.eye.map(o=>o.map(x=>x.toFixed(2)).join()).join('|')+MASC.eyeOff.map(o=>o.map(x=>x.toFixed(2)).join()).join('|');if(key!==E.key||!E.dyn){E.key=key;
     const P=[],N=[],C=[],F=[];const push=(p,n,cl,f)=>{const o=P.length/3;P.push(...p);N.push(...n);C.push(...cl);for(const i of f)F.push(o+i)};
     for(const k of sides){const z=E.cur[k],c0=E.c[k],R=E.r*(1+.4*bul),c=v3.add(v3.add(v3.add(c0,MASC.eye[k]),MASC.eyeOff[k]),v3.mul(z,E.r*.55*bul)),x=v3.nrm(v3.cross([0,1,0],z)),y=v3.cross(z,x),G=GLOBE,gp=[],gn=[];
