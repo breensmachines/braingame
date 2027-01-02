@@ -452,7 +452,7 @@ function mascot(dt){const M=MASC;if(!S.H.lh||!S.H.lh.vao)return;M.T+=dt;const T=
 // the left temporal lobe. Rigid moves go in model matrices (IDLE.mid, IDLE.hemi; lighting stays right), bends in IDLE.def (positions only).
 // Grabs are ignored while a whole-body trick plays (IDLE_BODY).
 const IDLE={next:6,a:null,t:0,bulge:0,last:null,mid:null,hemi:{lh:null,rh:null},gaze:null,def:null,stars:0,brow:0,st:null};
-const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:6.6,skull2:7,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull','skull2']);
+const IDLE_DUR={spread:2.4,bulge:1.5,book:3.1,spin:1.3,spin2:5.4,woozy:3,skull:7.2,skull2:7,flip:1.9,drift:4,roll:1.7,belly:4.4},IDLE_BODY=new Set(['book','spin','spin2','woozy','flip','drift','belly','skull','skull2']);
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u),backOut=u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},clamp01=u=>Math.max(0,Math.min(1,u));
 function fovClamp(d,rest,deg){const c=Math.cos(deg*Math.PI/180),k=v3.dot(d,rest);if(k>=c)return d;const p=v3.nrm(v3.sub(d,v3.mul(rest,k)));return v3.nrm(v3.add(v3.mul(rest,c),v3.mul(p,Math.sin(deg*Math.PI/180))))}
 // screen right and up at the brain, for gaze paths that read on screen
@@ -498,20 +498,27 @@ function idle(dt){if(drag||!S.H.lh||!S.H.lh.vao)return;
     if(env>0&&!IDLE.st.w){IDLE.st.w=1;blip(880,.05,'sine',.02)}
     IDLE.mid=M4.mul(M4.tr([0,hop,0]),M4.mul(M4.about(C,M4.rot([Math.cos(w*s2),0,Math.sin(w*s2)],.11*env)),M4.about(C,M4.rot([0,1,0],ang))));IDLE.stars=env;
     if(E&&env>0){const r=.5*env,[sx,up]=scrAxes(),ph=-7*s2;IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(sx,r*Math.cos(ph)),v3.mul(up,r*Math.sin(ph))))),E.rest,55)}}
-  else if(a==='skull'&&SK[S.brain]){   // Matt (Jan 2027): the skull bones fly in (an explosion in reverse) and clack into place until he is encased; he looks
-    // up at his new helmet, shakes, and the bones blow off again
-    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoid','frontal'];
-    // Matt: the bones come in from fully off screen: each flies along its outward direction flattened onto the screen plane, from well past the stage edge
+  else if(a==='skull'&&SK[S.brain]){   // Matt (Jan 2027): the skull bones fly in from off screen one at a time (an explosion in reverse), and he reacts to
+    // each: eyes on the incoming bone, then a knock away from where it lands, brows and eyes popping; encased, he peeks up at his helmet, shakes,
+    // and the bones blow off again
+    const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','sphenoid','frontal'],GAP=.5,FLY=.8,TOFF=5.5;
     const ce=[cam.ctr[0]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ctr[1]+cam.dist*Math.sin(cam.el),cam.ctr[2]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az)],fv=v3.nrm(v3.sub(cam.ctr,ce)),far=cam.dist*1.4;
+    let knock=[0,0,0],rv=[0,0,0],brow=0,bul=0,inbound=null,latest=-1;
     IDLE.skull=bones.map(bn=>{let sd=v3.sub(bn.dir,v3.mul(fv,v3.dot(bn.dir,fv)));sd=v3.len(sd)<.2?[0,1,0]:v3.nrm(sd);
-      const i=Math.max(0,order.indexOf(bn.name)),s0=.12*i,u=clamp01((t-s0)/1);let f,ang;
-      let off;if(t<4.55){const g=Math.pow(1-u,2.2);f=g*far;ang=bn.spin*Math.pow(1-u,2);off=v3.add(v3.mul(sd,f),v3.mul(bn.dir,-1.6*(t-s0-1>=0&&t-s0-1<.16?Math.sin(Math.PI*(t-s0-1)/.16):0)));   // lands with a little press
-        if(u>=1&&!IDLE.st['k'+i]){IDLE.st['k'+i]=1;blip(260+45*i,.05,'square',.025);MASC.joltV+=1.1}}
-      else{const e=clamp01((t-4.55)/1.2);off=v3.mul(sd,e*e*far*1.3);ang=-bn.spin*e*e*1.5;if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}}
+      const i=Math.max(0,order.indexOf(bn.name)),s0=GAP*i,u=clamp01((t-s0)/FLY),lt=t-s0-FLY;let off,ang;
+      if(t<TOFF){off=v3.add(v3.mul(sd,Math.pow(1-u,2.2)*far),v3.mul(bn.dir,-1.6*(lt>=0&&lt<.16?Math.sin(Math.PI*lt/.16):0)));ang=bn.spin*Math.pow(1-u,2);
+        if(t>s0&&u<1&&s0>latest){latest=s0;inbound=v3.add(bn.c,off)}   // the bone on its way in
+        if(lt>=0){const e=Math.exp(-lt*6),w2=e*Math.cos(lt*20);knock=v3.add(knock,v3.mul(bn.dir,-5*w2));const ax=v3.cross(bn.dir,[0,1,0]);if(v3.len(ax)>.1)rv=v3.add(rv,v3.mul(v3.nrm(ax),-.08*w2));brow+=.55*Math.exp(-lt*5);bul+=.4*Math.exp(-lt*7)}   // the reaction to its landing
+        if(u>=1&&!IDLE.st['k'+i]){IDLE.st['k'+i]=1;blip(260+45*i,.06,'square',.03)}}
+      else{const e=clamp01((t-TOFF)/1.2);off=v3.mul(sd,e*e*far*1.3);ang=-bn.spin*e*e*1.5;if(!IDLE.st.off){IDLE.st.off=1;blip(150,.12,'sawtooth',.03)}}
       return M4.mul(M4.tr(off),M4.about(bn.c,M4.rot(bn.ax,ang)))});
-    if(t>4.2&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.7}}
-    if(E&&t>1.7&&t<4.3){const[sx,up]=scrAxes(),k=Math.sin(Math.PI*clamp01((t-1.7)/2.6)),g=Math.sin((t-1.7)*2.4);   // peeks up at the skull, glancing side to side
-      IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*g)))),E.rest,55)}}
+    IDLE.mid=M4.mul(M4.tr(knock),v3.len(rv)>1e-4?M4.about(C,M4.rot(rv,v3.len(rv))):M4.I());IDLE.brow=Math.min(1,brow);IDLE.bulge=Math.min(1,bul);   // knocked away from each landing, tipping a little
+    if(t>TOFF-.35&&!IDLE.st.sh){IDLE.st.sh=1;MASC.shake={t:0,a:.7}}
+    const allIn=GAP*(order.length-1)+FLY;
+    if(E){const mid=v3.mul(v3.add(E.c[0],E.c[1]),.5);
+      if(inbound&&t<allIn)IDLE.gaze=fovClamp(v3.nrm(v3.sub(inbound,mid)),E.rest,55);                     // watches each bone come in
+      else if(t>allIn+.25&&t<TOFF-.4){const[sx,up]=scrAxes(),k=Math.sin(Math.PI*clamp01((t-allIn-.25)/(TOFF-.65-allIn))),g=Math.sin((t-allIn)*2.4);   // peeks up at the helmet
+        IDLE.gaze=fovClamp(v3.nrm(v3.add(E.rest,v3.add(v3.mul(up,.55*k),v3.mul(sx,.35*k*g)))),E.rest,55)}}}
   else if(a==='skull2'&&SK[S.brain]){   // Matt (Jan 2027): the sphenoid swoops up from under the skull and gooses him in the backside; he leaps, lands
     // on the sphenoid, the other bones fly in from off screen around him, and he shakes them all off
     const bones=SK[S.brain],order=['occipital','parietalL','parietalR','temporalL','temporalR','frontal'],[sx,up]=scrAxes(),
